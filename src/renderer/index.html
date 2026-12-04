@@ -740,7 +740,7 @@
       } else {
         if (data.llmAnalysis) {
           html += renderTokenParagraphs(data);
-          html += renderAIResult(data.llmAnalysis);
+          html += renderAIResult(data.llmAnalysis, data.tokens);
           if (data.results && data.results.length > 0) {
             html += `<details style="margin-top:12px;"><summary style="color:#6e7681;font-size:12px;cursor:pointer;">词典结果 (${data.results.length})</summary><div style="margin-top:8px;">`;
             for (const item of data.results) html += renderWordEntry(item);
@@ -831,12 +831,87 @@
       }).join('');
     }
 
-    function renderAIResult(a) {
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[char]));
+    }
+
+    function canonicalizeWord(word, tokens) {
+      const surface = word.surface || word.word || '';
+      const token = (tokens || []).find(item => item.surface_form === surface);
+      if (!token || !token.basic_form || token.basic_form === '*') return word;
+      return {
+        ...word,
+        word: token.basic_form,
+        reading: token.reading || word.reading,
+        surface
+      };
+    }
+
+    function renderSentenceAnalysis(sentences, tokens) {
+      return sentences.map((s, index) => {
+        let html = `<div class="ai-section" style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;">
+          <div class="ai-section-title">第${index + 1}句</div>
+          <div style="font-size:15px;color:var(--text-primary);line-height:1.6;margin-bottom:8px;">${escapeHtml(s.original)}</div>`;
+
+        if (s.words && s.words.length > 0) {
+          html += '<div class="ai-section-title">单词</div>';
+          for (const rawWord of s.words) {
+            const w = canonicalizeWord(rawWord, tokens);
+            const badge = w.jlpt ? `<span class="badge badge-jlpt vocab-badge">${w.jlpt}</span>` : '';
+            const posText = formatPos(w.pos);
+            const posBadge = posText ? `<span style="color:var(--text-faint);font-size:12px;">[${posText}]</span>` : '';
+            const surface = w.surface && w.surface !== w.word ? `<span style="color:var(--text-faint);font-size:12px;margin-left:6px;">（句中：${escapeHtml(w.surface)}）</span>` : '';
+            const conjugation = (s.conjugation || []).find(item => item.surface === w.surface);
+            const form = conjugation?.form ? `<span style="color:var(--text-faint);font-size:12px;margin-left:6px;">（${escapeHtml(conjugation.form)}）</span>` : '';
+            html += `<div class="vocab-row"><span class="vocab-word">${escapeHtml(w.word)}</span><span class="vocab-reading">${escapeHtml(w.reading)}</span>${surface}${form}${posBadge}<span class="vocab-meaning">${escapeHtml(w.meaning)}</span>${badge}</div>`;
+          }
+        }
+
+        if (s.grammar && s.grammar.length > 0) {
+          html += '<div class="ai-section-title" style="margin-top:10px;">语法</div>';
+          for (const g of s.grammar) {
+            const badge = g.jlpt ? `<span class="badge badge-jlpt">${g.jlpt}</span>` : '';
+            const examples = (g.examples || []).map(example =>
+              `<div style="margin-top:3px;">例：${escapeHtml(example.ja)}<br><span style="color:var(--text-muted);">${escapeHtml(example.zh)}</span></div>`
+            ).join('');
+            html += `<div class="grammar-item">
+              <div class="grammar-pattern">${escapeHtml(g.pattern)}${badge}</div>
+              ${g.meaning ? `<div class="grammar-desc"><b>意思：</b>${escapeHtml(g.meaning)}</div>` : ''}
+              ${g.connection ? `<div class="grammar-desc"><b>接续：</b>${escapeHtml(g.connection)}</div>` : ''}
+              <div class="grammar-desc"><b>说明：</b>${escapeHtml(g.explanation)}</div>
+              ${g.usage ? `<div class="grammar-desc"><b>本句：</b>${escapeHtml(g.usage)}</div>` : ''}
+              ${examples}
+            </div>`;
+          }
+        }
+
+        if (s.conjugation && s.conjugation.length > 0) {
+          const rows = s.conjugation.map(item =>
+            `<div class="conj-row"><span style="color:var(--text-primary);font-weight:500;">${escapeHtml(item.surface)}</span><span style="color:var(--text-faint);font-size:12px;">（${escapeHtml(item.form)}）</span><span style="color:var(--text-muted);font-size:12px;margin-left:8px;">← ${escapeHtml(item.base)}</span></div>`
+          ).join('');
+          html += `<div class="ai-section-title" style="margin-top:10px;">变形</div><div class="conjugation-text">${rows}</div>`;
+        }
+
+        html += `<div class="ai-translation" style="margin-top:8px;"><b>翻译：</b>${escapeHtml(s.translation)}</div></div>`;
+        return html;
+      }).join('');
+    }
+
+    function renderAIResult(a, tokens) {
       let html = '<div class="ai-result">';
-      
-      if (a.translation) {
-        html += `<div class="ai-translation">${a.translation}</div>`;
+
+      const hasSentenceAnalysis = Array.isArray(a.sentences) && a.sentences.length > 0;
+      if (!hasSentenceAnalysis && a.translation) {
+        html += `<div class="ai-translation">${escapeHtml(a.translation)}</div>`;
       }
+
+      if (hasSentenceAnalysis) {
+        html += renderSentenceAnalysis(a.sentences);
+      }
+
+      if (hasSentenceAnalysis) return html + '</div>';
 
       if (a.conjugation) {
         // conjugation 新格式：[{surface, base, form}]
@@ -864,8 +939,8 @@
       if (a.grammar && a.grammar.length > 0) {
         html += '<div class="ai-section"><div class="ai-section-title">语法</div>';
         for (const g of a.grammar) {
-          const badge = g.jlpt ? `<span class="badge badge-jlpt">${g.jlpt}</span>` : '';
-          html += `<div class="grammar-item"><div class="grammar-pattern">${g.pattern}${badge}</div><div class="grammar-desc">${g.explanation}</div></div>`;
+          const badge = g.jlpt ? `<span class="badge badge-jlpt">${escapeHtml(g.jlpt)}</span>` : '';
+          html += `<div class="grammar-item"><div class="grammar-pattern">${escapeHtml(g.pattern)}${badge}</div><div class="grammar-desc">${escapeHtml(g.explanation)}</div></div>`;
         }
         html += '</div>';
       }
@@ -873,16 +948,18 @@
       if (a.words && a.words.length > 0) {
         html += '<div class="ai-section"><div class="ai-section-title">词汇</div>';
         for (const w of a.words) {
-          const jlptBadge = w.jlpt ? `<span class="badge badge-jlpt vocab-badge">${w.jlpt}</span>` : '';
+          const jlptBadge = w.jlpt ? `<span class="badge badge-jlpt vocab-badge">${escapeHtml(w.jlpt)}</span>` : '';
           const posText = formatPos(w.pos);
           const posBadge = posText ? `<span style="color:var(--text-faint);font-size:12px;flex-shrink:0;">[${posText}]</span>` : '';
           const speakBtn = renderSpeakButton(w.reading || w.word);
+          const surface = w.surface && w.surface !== w.word ? `<span style="color:var(--text-faint);font-size:12px;margin-left:6px;">（句中：${w.surface}）</span>` : '';
           html += `<div class="vocab-row">
-            <span class="vocab-word">${w.word}</span>
-            <span class="vocab-reading">${w.reading || ''}</span>
+            <span class="vocab-word">${escapeHtml(w.word)}</span>
+            <span class="vocab-reading">${escapeHtml(w.reading)}</span>
+          ${surface}
             ${speakBtn}
             ${posBadge}
-            <span class="vocab-meaning">${w.meaning}</span>
+            <span class="vocab-meaning">${escapeHtml(w.meaning)}</span>
             ${jlptBadge}
           </div>`;
         }

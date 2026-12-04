@@ -265,40 +265,8 @@ function getClient() {
  * 构建日语分析的 system prompt（根据文本长度动态调整）
  */
 function buildSystemPrompt(text) {
-  // 短文本（单词/短语）：简洁分析
-  if (text.length <= 10) {
-    return getCustomPrompt('short') || `你是日语语法专家。分析日语文本，返回JSON（不要其他文字）：
-{"translation":"中文翻译","grammar":[{"pattern":"语法名","jlpt":"N?","explanation":"简短解释"}],"conjugation":[{"surface":"表层形","base":"原形","form":"变形名称（如：ます形、て形、た形、ない形、意志形等）"}]}
-conjugation：有变形的词才列，form填写该词在句中的变形名称。`;
-  }
-
-  // 长文本（句子）：完整分析
-  return getCustomPrompt('long') || `你是日语语法专家。仔细分析日语文本，返回JSON（不要其他文字）：
-{
-  "translation": "自然流畅的中文翻译",
-  "words": [
-    {"word":"词形","reading":"假名","meaning":"中文释义","jlpt":"N?","pos":"词性标注（动1/动2/动3/い形/な形/名/副/接/感）"}
-  ],
-  "grammar": [
-    {"pattern":"语法/句型名称","jlpt":"N?","explanation":"详细解释该语法的含义和用法","usage":"在本句中的具体用法"}
-  ],
-  "conjugation": [
-    {"surface":"句中出现的形式","base":"原形（辞书形）","form":"变形名称（如：ます形、て形、た形、ない形、意志形、命令形、条件形等）"}
-  ]
-}
-
-分析要求（严格执行）：
-0. translation：按原文换行逐行翻译，并在translation字段中保留对应换行，不要合并段落
-1. words：列出句中所有实词（名词、动词、形容词、副词），包括外来语、复合词，不要遗漏
-2. grammar：列出所有值得注意的语法点，包括：
-   - 助词的特殊用法（如〜に、〜を、〜が的语法功能）
-   - 接续表达（〜ている、〜ておる、〜ております等）
-   - 敬语表达（丁寧語、謙譲語、尊敬語）
-   - 句型结构（〜の方々、〜に送付する等）
-   - 任何N5-N1的语法点，宁多勿少
-3. conjugation：有活用变形的词才列，surface填句中实际形式，base填原形，form填变形名称
-4. pos：动词填动1（五段）/动2（一段）/动3（する/くる），形容词填い形/な形，其他填名/副/接/感，不确定填null
-5. jlpt：不确定时填null，不要乱猜`;
+  return getCustomPrompt(text.length <= 10 ? 'short' : 'long')
+    || getDefaultPrompt(text.length <= 10 ? 'short' : 'long');
 }
 
 /**
@@ -307,36 +275,57 @@ conjugation：有变形的词才列，form填写该词在句中的变形名称�
 function getDefaultPrompt(type) {
   if (type === 'short') {
     return `你是日语语法专家。分析日语文本，返回JSON（不要其他文字）：
-{"translation":"中文翻译","grammar":[{"pattern":"语法名","jlpt":"N?","explanation":"简短解释"}],"conjugation":[{"surface":"表层形","base":"原形","form":"变形名称（如：ます形、て形、た形、ない形、意志形等）"}]}
-conjugation：有变形的词才列，form填写该词在句中的变形名称。`;
+{"translation":"中文翻译","words":[{"word":"词典原形（辞书形）","surface":"句中形式","reading":"原形假名","meaning":"中文释义","jlpt":"N?","pos":"词性"}],"grammar":[{"pattern":"语法名","jlpt":"N?","explanation":"简短解释","usage":"本句中的用法"}],"conjugation":[{"surface":"表层形","base":"原形","form":"变形名称（如：ます形、て形、た形、ない形、意志形等）"}]}
+要求：
+1. words只列出有学习价值的词；word填写词典原形，surface填写句中形式，reading填写原形假名，jlpt不确定时填null。
+2. grammar只列出实际存在且有学习价值的语法，不要把普通助词用法强行判定为高级语法。
+3. conjugation只列出实际发生变形的词。
+4. 只返回合法JSON，不要Markdown代码块或其他说明。`;
   }
   
   return `你是日语语法专家。仔细分析日语文本，返回JSON（不要其他文字）：
 {
   "translation": "自然流畅的中文翻译",
+  "sentences": [
+    {
+      "original": "按原文分出的单句，保留说话人标记",
+      "words": [
+        {"word":"词典原形（辞书形）","surface":"句中形式","reading":"原形假名","meaning":"简明中文释义","jlpt":"N?","pos":"词性"}
+      ],
+      "grammar": [
+        {"pattern":"本句语法/句型","meaning":"语法的中文含义","jlpt":"N?","connection":"接续方式","explanation":"用中文详细解释","usage":"本句中的具体用法","examples":[{"ja":"简单日语例句","zh":"中文翻译"}]}
+      ],
+      "conjugation": [
+        {"surface":"句中形式","base":"原形（辞书形）","form":"变形名称"}
+      ],
+      "translation": "本句自然中文翻译"
+    }
+  ],
   "words": [
-    {"word":"词形","reading":"假名","meaning":"中文释义","jlpt":"N?","pos":"词性标注（动1/动2/动3/い形/な形/名/副/接/感）"}
+    {"word":"词典原形（辞书形）","surface":"句中形式","reading":"原形假名","meaning":"中文释义","jlpt":"N?","pos":"词性"}
   ],
   "grammar": [
-    {"pattern":"语法/句型名称","jlpt":"N?","explanation":"详细解释该语法的含义和用法","usage":"在本句中的具体用法"}
+    {"pattern":"语法/句型名称","meaning":"语法的中文含义","jlpt":"N?","connection":"接续方式","explanation":"用中文详细解释","usage":"在文本中的具体用法","examples":[{"ja":"简单日语例句","zh":"中文翻译"}]}
   ],
   "conjugation": [
-    {"surface":"句中出现的形式","base":"原形（辞书形）","form":"变形名称（如：ます形、て形、た形、ない形、意志形、命令形、条件形等）"}
+    {"surface":"句中出现的形式","base":"原形（辞书形）","form":"变形名称"}
   ]
 }
 
 分析要求（严格执行）：
-0. translation：按原文换行逐行翻译，并在translation字段中保留对应换行，不要合并段落
-1. words：列出句中所有实词（名词、动词、形容词、副词），包括外来语、复合词，不要遗漏
-2. grammar：列出所有值得注意的语法点，包括：
-   - 助词的特殊用法（如〜に、〜を、〜が的语法功能）
-   - 接续表达（〜ている、〜ておる、〜ております等）
-   - 敬语表达（丁寧語、謙譲語、尊敬語）
-   - 句型结构（〜の方々、〜に送付する等）
-   - 任何N5-N1的语法点，宁多勿少
-3. conjugation：有活用变形的词才列，surface填句中实际形式，base填原形，form填变形名称
-4. pos：动词填动1（五段）/动2（一段）/动3（する/くる），形容词填い形/な形，其他填名/副/接/感，不确定填null
-5. jlpt：不确定时填null，不要乱猜`;
+0. 先按句号、问号、感叹号、换行和说话人标记分句；每句单独放入sentences，不能把多句合并。
+1. sentences中每句必须严格按以下学习顺序提供字段：original、words、grammar、conjugation、translation。
+2. original保留对应的日语原文和说话人标记，不要改写或遗漏。
+3. words只列出本句中影响理解或具有学习价值的词，并给出词典原形（辞书形）、句中形式、原形假名、词性、自然中文释义和JLPT等级。动词、形容词和活用表达必须还原为原形，例如「消して」应写为word「消す」、surface「消して」，「おいて」应写为word「おく」、surface「おいて」。
+4. grammar只列出本句实际存在且有学习价值的语法；每句最多列出5项，每项必须填写meaning、jlpt、connection、explanation、usage和至少一个简单例句。
+5. grammar.explanation必须用中文详细说明“是什么意思、如何接续、为什么本句使用这个形式”，禁止只写“表示……”或“用于……”。
+6. 必须识别口语缩略、委婉表达、句末省略、敬语和说话人的意图。例如「なきゃ」要说明是「なければ」的口语缩略，「んですけど」要说明其委婉提出请求的作用。
+7. conjugation只列出实际发生活用的词，surface填句中形式，base填原形，form填写具体变形名称，并在适用时说明变形规则；没有变形时返回空数组。
+8. translation按原句逐句翻译，使用自然中文；整段translation也要保留原文的换行或段落对应关系。
+9. 顶层words、grammar、conjugation是兼容字段：汇总全文内容；sentences才是逐句分析的主要结果。
+10. pos使用：动1（五段）/动2（一段）/动3（する・くる）/い形/な形/名/副/接/感；不确定填null。
+11. jlpt填写有依据的N5-N1等级；不确定时填null，不要猜。
+12. 只返回合法JSON，不要Markdown代码块、标题或其他说明文字。`;
 }
 
 /**
@@ -382,6 +371,8 @@ function saveCustomPrompt(type, prompt) {
     fs.mkdirSync(dir, { recursive: true });
   }
   fs.writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2), 'utf-8');
+  // 提示词变化后，旧结果可能仍使用旧字段结构，必须使缓存失效。
+  clearCache();
   
   return config.customPrompts;
 }

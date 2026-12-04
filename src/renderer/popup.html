@@ -311,8 +311,64 @@
       if (data.llmAnalysis) {
         const a = data.llmAnalysis;
 
-        if (a.translation) {
-          html += `<div class="ai-translation">${a.translation}</div>`;
+        const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[char]));
+        const canonicalizeWord = (word) => {
+          const surface = word.surface || word.word || '';
+          const token = (data.tokens || []).find(item => item.surface_form === surface);
+          if (!token || !token.basic_form || token.basic_form === '*') return word;
+          return { ...word, word: token.basic_form, surface, reading: token.reading || word.reading };
+        };
+        const hasSentenceAnalysis = Array.isArray(a.sentences) && a.sentences.length > 0;
+        if (!hasSentenceAnalysis && a.translation) {
+          html += `<div class="ai-translation">${escapeHtml(a.translation)}</div>`;
+        }
+
+        if (hasSentenceAnalysis) {
+          for (const [index, s] of a.sentences.entries()) {
+            html += `<div class="section-title" style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;">第${index + 1}句</div>`;
+            html += `<div style="font-size:15px;color:var(--text-primary);line-height:1.6;margin-bottom:8px;">${s.original || ''}</div>`;
+            if (s.words && s.words.length > 0) {
+              html += '<div class="section-title">单词</div>';
+              for (const rawWord of s.words) {
+                const w = canonicalizeWord(rawWord);
+                const badge = w.jlpt ? `<span class="badge badge-jlpt vocab-badge">${w.jlpt}</span>` : '';
+                const posText = formatPos(w.pos);
+                const posBadge = posText ? `<span style="color:var(--text-faint);font-size:12px;">[${posText}]</span>` : '';
+                const surface = w.surface && w.surface !== w.word ? `<span style="color:var(--text-faint);font-size:12px;margin-left:6px;">（句中：${escapeHtml(w.surface)}）</span>` : '';
+                const conjugation = (s.conjugation || []).find(item => item.surface === w.surface);
+                const form = conjugation?.form ? `<span style="color:var(--text-faint);font-size:12px;margin-left:6px;">（${escapeHtml(conjugation.form)}）</span>` : '';
+                html += `<div class="vocab-row"><span class="vocab-word">${escapeHtml(w.word)}</span><span class="vocab-reading">${escapeHtml(w.reading)}</span>${surface}${form}${posBadge}<span class="vocab-meaning">${escapeHtml(w.meaning)}</span>${badge}</div>`;
+              }
+            }
+            if (s.grammar && s.grammar.length > 0) {
+              html += '<div class="section-title" style="margin-top:10px;">语法</div>';
+              for (const g of s.grammar) {
+                const badge = g.jlpt ? `<span class="badge badge-jlpt">${g.jlpt}</span>` : '';
+                const examples = (g.examples || []).map(example =>
+                  `<div style="margin-top:3px;">例：${escapeHtml(example.ja)}<br><span style="color:var(--text-muted);">${escapeHtml(example.zh)}</span></div>`
+                ).join('');
+                html += `<div class="grammar-item"><div class="grammar-pattern">${escapeHtml(g.pattern)}${badge}</div>
+                  ${g.meaning ? `<div class="grammar-desc"><b>意思：</b>${escapeHtml(g.meaning)}</div>` : ''}
+                  ${g.connection ? `<div class="grammar-desc"><b>接续：</b>${escapeHtml(g.connection)}</div>` : ''}
+                  <div class="grammar-desc"><b>说明：</b>${escapeHtml(g.explanation)}</div>
+                  ${g.usage ? `<div class="grammar-desc"><b>本句：</b>${escapeHtml(g.usage)}</div>` : ''}${examples}</div>`;
+              }
+            }
+            if (s.conjugation && s.conjugation.length > 0) {
+              const rows = s.conjugation.map(item =>
+                `<div class="conj-row"><span style="color:var(--text-primary);font-weight:500;">${escapeHtml(item.surface)}</span><span style="color:var(--text-faint);font-size:12px;">（${escapeHtml(item.form)}）</span><span style="color:var(--text-muted);font-size:12px;margin-left:8px;">← ${escapeHtml(item.base)}</span></div>`
+              ).join('');
+              html += `<div class="section-title" style="margin-top:10px;">变形</div><div class="conjugation-text">${rows}</div>`;
+            }
+            html += `<div class="ai-translation" style="margin-top:8px;"><b>翻译：</b>${escapeHtml(s.translation)}</div>`;
+          }
+        }
+
+        if (hasSentenceAnalysis) {
+          content.innerHTML = html;
+          return;
         }
 
         if (a.conjugation) {
