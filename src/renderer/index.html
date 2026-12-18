@@ -5,47 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JLPT Lookup</title>
   <style>
-    /* ===== CSS 变量 - 深色主题（默认）===== */
-    :root, [data-theme="dark"] {
-      --bg-base:    #0d1117;
-      --bg-surface: #161b22;
-      --bg-input:   #21262d;
-      --border:     #21262d;
-      --border-sub: #30363d;
-      --text-primary:   #e6edf3;
-      --text-secondary: #c9d1d9;
-      --text-muted:     #8b949e;
-      --text-faint:     #6e7681;
-      --accent:     #58a6ff;
-      --accent-bg:  #388bfd26;
-      --green:      #238636;
-      --green-hover:#2ea043;
-      --purple-bg:  #a371f726;
-      --purple:     #a371f7;
-      --orange:     #f0883e;
-      --red:        #f85149;
-      --scrollbar:  #30363d;
-    }
-    [data-theme="light"] {
-      --bg-base:    #ffffff;
-      --bg-surface: #f6f8fa;
-      --bg-input:   #f6f8fa;
-      --border:     #d0d7de;
-      --border-sub: #d0d7de;
-      --text-primary:   #1f2328;
-      --text-secondary: #24292f;
-      --text-muted:     #57606a;
-      --text-faint:     #6e7781;
-      --accent:     #0969da;
-      --accent-bg:  #0969da1a;
-      --green:      #1a7f37;
-      --green-hover:#2da44e;
-      --purple-bg:  #8250df1a;
-      --purple:     #8250df;
-      --orange:     #bc4c00;
-      --red:        #cf222e;
-      --scrollbar:  #d0d7de;
-    }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif);
@@ -59,7 +18,6 @@
     .topbar h1 { font-size: 15px; font-weight: 600; color: var(--text-primary); }
     .topbar-right { display: flex; align-items: center; gap: 8px; }
     .ai-status { font-size: 11px; padding: 2px 8px; border-radius: 12px; }
-    .ai-status.on  { background: var(--green); color: #fff; }
     .ai-status.off { background: var(--border-sub); color: var(--text-muted); }
     .icon-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 6px; border-radius: 6px; font-size: 14px; }
     .icon-btn:hover { background: var(--bg-input); color: var(--text-primary); }
@@ -75,8 +33,7 @@
     .search-box:focus-within { border-color: var(--accent); }
     .search-box textarea { flex: 1; min-width: 0; min-height: 60px; max-height: 180px; padding: 10px 14px; border: none; background: transparent; color: var(--text-primary); font-size: 15px; line-height: 1.5; outline: none; font-family: inherit; resize: vertical; overflow-y: auto; }
     .search-box textarea::placeholder { color: var(--text-faint); }
-    .search-box button { padding: 12px 20px; background: var(--green); color: #fff; border: none; cursor: pointer; font-size: 14px; font-weight: 500; }
-    .search-box button:hover { background: var(--green-hover); }
+    .search-box button { border: none; cursor: pointer; font-size: 14px; }
     .search-hint { margin-top: 6px; color: var(--text-faint); font-size: 11px; }
     .result-area { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
     .result-area::-webkit-scrollbar { width: 6px; }
@@ -161,6 +118,12 @@
     .settings-content::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 3px; }
     .settings-content h2 { font-size: 15px; font-weight: 600; margin-bottom: 14px; color: var(--text-primary); }
     .form-group { margin-bottom: 12px; }
+    #dictPanel { font-size: 12px; color: var(--text-muted); line-height: 1.6; overflow-wrap: anywhere; }
+    #dictPanel summary { cursor: pointer; color: var(--text-primary); }
+    #dictPanel button { padding: 4px 7px; border-radius: 5px; cursor: pointer; }
+    #dictPanel button:disabled { opacity: .5; cursor: wait; }
+    .dict-row { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+    .dict-row label { flex: 1; margin: 0; }
     .form-group label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px; }
     .form-group select, .form-group input { width: 100%; padding: 7px 10px; border: 1px solid var(--border-sub); border-radius: 6px; background: var(--bg-base); color: var(--text-primary); font-size: 13px; outline: none; font-family: inherit; }
     .form-group select:focus, .form-group input:focus { border-color: var(--accent); }
@@ -172,8 +135,6 @@
     .theme-option .theme-icon { font-size: 18px; display: block; margin-bottom: 3px; }
     .form-actions { display: flex; gap: 8px; margin-top: 16px; }
     .form-actions button { flex: 1; padding: 8px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; }
-    .btn-primary { background: var(--green); color: #fff; }
-    .btn-primary:hover { background: var(--green-hover); }
     .btn-secondary { background: var(--bg-input); color: var(--text-secondary); border: 1px solid var(--border-sub); }
     .btn-secondary:hover { background: var(--border-sub); }
     .divider { height: 1px; background: var(--border); margin: 14px 0; }
@@ -183,13 +144,14 @@
     .clear-btn { background: none; border: none; color: var(--text-faint); cursor: pointer; font-size: 12px; }
     .clear-btn:hover { color: var(--red); }
   </style>
+  <link rel="stylesheet" href="results.css">
 </head>
 <body>
   <div class="license-gate" id="licenseGate">
     <div class="license-gate-content">
-      <h2>需要授权</h2>
+      <h2 data-label="LICENSE_REQUIRED">需要授权</h2>
       <p id="licenseGateMessage">请导入购买后获得的授权文件以继续使用。</p>
-      <button class="btn-primary" id="licenseImportBtn">导入授权文件</button>
+      <button class="btn-primary" id="licenseImportBtn" data-label="importLicense">导入授权文件</button>
     </div>
   </div>
 
@@ -208,13 +170,13 @@
 
   <!-- 顶部栏 -->
   <div class="topbar">
-    <h1>JLPT Lookup</h1>
+    <h1><span class="brand-mark" aria-hidden="true">あ</span>JLPT Lookup</h1>
     <div class="topbar-right">
       <span class="ai-status off" id="llmBadge">AI</span>
       <button class="icon-btn" id="furiganaToggleBtn" type="button" title="切换原文假名标注" aria-label="切换原文假名标注" aria-pressed="true">あ</button>
-      <button class="icon-btn" id="pinWindowBtn" type="button" title="钉在最前面" aria-label="钉在最前面" aria-pressed="false">📌</button>
-      <button class="icon-btn" id="compactWindowBtn" type="button" title="收起为圆形图标" aria-label="收起为圆形图标">◉</button>
-      <button class="icon-btn" id="settingsBtn" title="设置">⚙</button>
+      <button class="icon-btn" id="pinWindowBtn" type="button" title="钉在最前面" aria-label="钉在最前面" aria-pressed="false"></button>
+      <button class="icon-btn" id="compactWindowBtn" type="button" title="收起为圆形图标" aria-label="收起为圆形图标"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></button>
+      <button class="icon-btn" id="settingsBtn" title="设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h4m5 0h9"/><circle cx="8.5" cy="6" r="2.3"/><circle cx="15.5" cy="12" r="2.3"/><circle cx="9.5" cy="18" r="2.3"/></svg></button>
     </div>
   </div>
 
@@ -230,10 +192,19 @@
     <div class="search-container">
       <div class="search-box">
         <textarea id="searchInput" rows="2" placeholder="输入日语单词或句子..."></textarea>
+        <button type="button" id="clearInput">✕</button>
+      </div>
+      <div class="mode-bar">
+        <fieldset id="queryMode" disabled>
+          <label><input type="radio" name="mode" value="local" checked><span data-label="local"></span></label>
+          <label><input type="radio" name="mode" value="quick"><span data-label="quick"></span></label>
+          <label><input type="radio" name="mode" value="deep"><span data-label="deep"></span></label>
+        </fieldset>
+        <button class="result-action" id="editInput" data-label="edit" hidden></button>
         <button id="searchBtn">查询</button>
       </div>
-      <div class="search-hint" id="searchHint"></div>
     </div>
+    <div class="search-info"><small id="privacyNotice"></small><span class="search-hint" id="searchHint"></span></div>
     <div class="result-area" id="resultArea">
       <div class="empty-state" id="hintArea"></div>
     </div>
@@ -243,6 +214,7 @@
   <div class="tab-content" id="favoritesTab">
     <div class="result-area" style="padding-top:16px;">
       <div class="section-header">
+        <strong data-label="tab_favorites"></strong>
         <span class="count" id="favCount"></span>
       </div>
       <div id="favoritesArea"></div>
@@ -253,6 +225,7 @@
   <div class="tab-content" id="historyTab">
     <div class="result-area" style="padding-top:16px;">
       <div class="section-header">
+        <strong data-label="tab_history"></strong>
         <span class="count" id="historyCount"></span>
         <button class="clear-btn" id="clearHistoryBtn">清空</button>
       </div>
@@ -262,9 +235,19 @@
 
   <!-- 设置面板 -->
   <div class="settings-panel" id="settingsPanel">
-    <div class="settings-content">
+    <div class="settings-content" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
       <h2 id="settingsTitle">设置</h2>
-
+      <nav class="settings-nav">
+        <button data-page="general" data-label="general" aria-pressed="true"></button>
+        <button data-page="appearance" data-label="appearance"></button>
+        <button data-page="dictionaries" data-label="dictManage"></button>
+        <button data-page="ai" data-label="aiService"></button>
+        <button data-page="prompts" data-label="prompt"></button>
+        <button data-page="privacy" data-label="dataPrivacy"></button>
+        <button data-page="about" data-label="about"></button>
+      </nav>
+      <div class="settings-pages">
+      <section id="general">
       <div class="form-group">
         <label id="lblLang">界面语言</label>
         <select id="cfgLang">
@@ -275,32 +258,53 @@
       </div>
 
       <div class="form-group">
-        <label id="lblTheme">主题</label>
+        <label data-label="target" for="cfgTarget"></label>
+        <select id="cfgTarget">
+          <option value="zh">中文</option><option value="en">English</option><option value="ja">やさしい日本語</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label><input type="checkbox" id="cfgFold"><span data-label="foldOpt"></span></label>
+      </div>
+      <div class="form-group">
+        <label id="lblHotkey">快捷键</label>
+        <input type="text" id="cfgHotkey" placeholder="Ctrl+Shift+J" readonly />
+        <div id="hotkeyHint" class="help"></div>
+      </div>
+      </section>
+      <section id="privacy" hidden>
+      <div class="form-group">
+        <label><input type="checkbox" id="cfgHistory"><span data-label="historyOpt"></span></label>
+        <label><input type="checkbox" id="cfgCache"><span data-label="cacheOpt"></span></label>
+        <p class="help" data-label="privacyHelp"></p>
+        <button class="result-action" id="cfgClearHistory" data-label="history_clear"></button>
+        <button class="btn-secondary" id="cfgClearCache">清空 AI 缓存</button>
+      </div>
+      </section>
+      <section id="appearance" hidden>
+      <div class="form-group">
+        <label id="lblTheme" data-label="theme">主题</label>
         <div class="theme-picker">
-          <div class="theme-option active" data-theme="dark" id="themeDark">
-            <span class="theme-icon">🌙</span>深色
-          </div>
-          <div class="theme-option" data-theme="light" id="themeLight">
-            <span class="theme-icon">☀️</span>浅色
-          </div>
+          <button class="theme-option" data-theme="light" id="themeLight"><span data-label="light"></span></button>
+          <button class="theme-option" data-theme="dark" id="themeDark"><span data-label="dark"></span></button>
         </div>
       </div>
 
       <div class="form-group">
-        <label id="lblFont">字体</label>
+        <label id="lblFont" data-label="font">字体</label>
         <select id="cfgFont">
-          <option value="system">系统默认</option>
-          <option value="sans">无衬线 (Segoe UI)</option>
-          <option value="serif">衬线 (Georgia)</option>
-          <option value="mono">等宽 (Consolas)</option>
-          <option value="meiryo">日文 (Meiryo)</option>
-          <option value="yahei">微软雅黑</option>
-          <option value="source">思源黑体</option>
+          <option value="system" data-label="systemFont"></option>
+          <option value="sans">Segoe UI</option>
+          <option value="serif">Georgia</option>
+          <option value="mono">Consolas</option>
+          <option value="meiryo">Meiryo</option>
+          <option value="yahei">Microsoft YaHei</option>
+          <option value="source">Source Han Sans</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label id="lblFontSize">字体大小</label>
+        <label id="lblFontSize" data-label="size">字体大小</label>
         <div style="display:flex;align-items:center;gap:10px;">
           <input type="range" id="cfgFontSize" min="11" max="18" step="1" style="flex:1;" />
           <span id="cfgFontSizeVal" style="font-size:12px;color:var(--text-muted);width:32px;text-align:right;flex-shrink:0;">13px</span>
@@ -310,23 +314,26 @@
       <div class="form-group">
         <label style="display:flex;align-items:center;cursor:pointer;">
           <input type="checkbox" id="cfgShowFurigana" checked />
-          <span>显示假名</span>
+          <span data-label="furigana_show"></span>
         </label>
       </div>
 
-      <div class="form-group">
-        <label>授权</label>
-        <div class="license-status" id="licenseStatus">正在检查授权状态...</div>
-        <button class="btn-secondary" id="licenseImportSettingsBtn" style="width:100%;">导入新授权文件</button>
-      </div>
-
-      <div class="form-group">
-        <label id="lblHotkey">快捷键</label>
-        <input type="text" id="cfgHotkey" placeholder="Ctrl+Shift+J" readonly />
-        <div id="hotkeyHint" style="font-size:11px;color:#6e7681;margin-top:4px;"></div>
-      </div>
-
-      <div class="divider"></div>
+      </section>
+      <section id="dictionaries" hidden>
+      <details class="form-group" id="dictPanel">
+        <summary data-label="dictManage"></summary>
+        <p data-label="dictHint"></p>
+        <div id="dictList"></div>
+        <p data-label="dictBase"></p>
+        <div class="dict-row">
+          <button class="btn-secondary" data-dict="import" data-label="dictImport"></button>
+          <button class="btn-secondary" data-dict="cancel" data-label="settings_cancel" hidden></button>
+        </div>
+        <div id="dictStatus" role="status"></div>
+        <p data-label="dictSource"></p>
+      </details>
+      </section>
+      <section id="ai" hidden>
       <h2 style="font-size:14px;margin-bottom:12px;" id="aiTitle">AI 语法分析</h2>
       
       <div class="form-group">
@@ -335,7 +342,7 @@
           <option value="azure">Azure OpenAI</option>
           <option value="deepseek">DeepSeek</option>
           <option value="openai">OpenAI</option>
-          <option value="ollama">Ollama (本地)</option>
+          <option value="ollama">Ollama</option>
         </select>
       </div>
 
@@ -357,7 +364,7 @@
       <!-- Azure 专属字段 -->
       <div id="azureFields">
         <div class="form-group">
-          <label>Deployment 名称</label>
+          <label>Deployment</label>
           <input type="text" id="cfgAzureDeployment" placeholder="gpt-4.1" />
         </div>
         <div class="form-group">
@@ -371,7 +378,7 @@
         <div class="form-group">
           <label style="display:flex;align-items:center;cursor:pointer;">
             <input type="checkbox" id="cfgDeepseekThinking" style="margin-right:8px;" />
-            <span>启用 Thinking 模式（更准确但更慢）</span>
+            <span data-label="thinking"></span>
           </label>
         </div>
       </div>
@@ -383,67 +390,80 @@
         </label>
       </div>
 
-      <button class="btn-secondary" id="cfgClearCache" style="width:100%;margin-top:8px;">清空 AI 缓存</button>
-
-      <div class="divider"></div>
+      <div class="help" id="providerHelp"></div>
+      <button id="cfgTest" data-label="test"></button>
+      <span id="testStatus" class="help" role="status"></span>
+      </section>
+      <section id="prompts" hidden>
       
       <!-- 提示词设置 -->
-      <h2 style="font-size:14px;margin-bottom:12px;">提示词设置</h2>
+      <h2 style="font-size:14px;margin-bottom:12px;" data-label="prompt"></h2>
       
       <div class="form-group">
         <label style="display:flex;align-items:center;justify-content:space-between;">
-          <span>提示词类型</span>
+          <span data-label="promptType"></span>
           <select id="cfgPromptType" style="width:140px;">
-            <option value="long">长文本（句子）</option>
-            <option value="short">短文本（单词）</option>
+            <option value="long" data-label="long"></option>
+            <option value="short" data-label="short"></option>
           </select>
         </label>
       </div>
       
       <div class="form-group">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <label style="margin:0;font-size:12px;color:var(--text-muted);">提示词内容</label>
+          <label style="margin:0;font-size:12px;color:var(--text-muted);" data-label="prompt"></label>
           <span id="promptStatus" style="font-size:11px;color:var(--text-faint);"></span>
         </div>
         <textarea id="cfgPrompt" style="width:100%;min-height:200px;padding:10px;border:1px solid var(--border-sub);border-radius:6px;background:var(--bg-base);color:var(--text-primary);font-size:12px;font-family:Consolas,monospace;resize:vertical;outline:none;" placeholder="输入自定义提示词..."></textarea>
       </div>
       
       <div style="display:flex;gap:8px;margin-bottom:8px;">
-        <button class="btn-secondary" id="cfgResetPrompt" style="flex:1;">恢复默认</button>
-        <button class="btn-primary" id="cfgSavePrompt" style="flex:1;">保存提示词</button>
+        <button class="btn-secondary" id="cfgResetPrompt" style="flex:1;" data-label="reset"></button>
+        <button class="btn-primary" id="cfgSavePrompt" style="flex:1;" data-label="savePrompt"></button>
       </div>
 
-      <div class="divider"></div>
-
-      <div class="form-actions">
-        <button class="btn-secondary" id="cfgCancel">取消</button>
-        <button class="btn-primary" id="cfgSave">保存</button>
+      </section>
+      <section id="about" hidden>
+      <div class="form-group">
+        <label data-label="license"></label>
+        <div class="license-status" id="licenseStatus">正在检查授权状态...</div>
+        <button class="btn-secondary" id="licenseImportSettingsBtn" data-label="importLicense" style="width:100%;"></button>
       </div>
-
-      <div class="status-msg" id="statusMsg">✓ 已保存</div>
-
-      <div class="divider"></div>
 
       <!-- 关于 -->
       <div style="text-align:center;">
         <div style="font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:4px;">JLPT Lookup</div>
-        <div style="font-size:12px;color:var(--text-faint);margin-bottom:12px;">版本 <span id="appVersion">1.0.0</span></div>
-        <button class="btn-secondary" id="checkUpdateBtn" style="width:100%;">检查更新</button>
+        <div style="font-size:12px;color:var(--text-faint);margin-bottom:12px;"><span data-label="version"></span> <span id="appVersion">1.0.0</span></div>
+        <button class="btn-secondary" id="checkUpdateBtn" style="width:100%;" data-label="checkUpdate"></button>
         <div id="updateCheckResult" style="font-size:12px;margin-top:8px;color:var(--text-faint);min-height:18px;"></div>
+      </div>
+      </section>
+      </div>
+      <div class="form-actions">
+        <div class="status-msg" role="status" id="statusMsg"></div>
+        <button class="btn-secondary" id="cfgCancel">取消</button>
+        <button class="btn-primary" id="cfgSave">保存</button>
       </div>
     </div>
   </div>
 
   <script src="i18n.js"></script>
+  <script src="results.js"></script>
+  <script src="study.js"></script>
+  <script src="dictionaries.js"></script>
   <script>
-    // 当前语言
-    let currentLang = 'zh';
-
-    function t(key) {
-      return LANGS[currentLang]?.ui?.[key] || LANGS.zh.ui[key] || key;
-    }
-
     function applyLanguage() {
+      document.documentElement.lang = currentLang;
+      document.getElementById('cfgModel').placeholder = t('defaultValue');
+      document.getElementById('cfgBaseUrl').placeholder = t('defaultValue');
+      document.getElementById('cfgPrompt').placeholder = t('prompt');
+      document.querySelectorAll('[data-label]').forEach(el => { el.textContent = t(el.dataset.label); });
+      queryMode.setAttribute('aria-label', t('mode'));
+      document.getElementById('settingsBtn').title = t('settings_btn');
+      document.getElementById('settingsBtn').setAttribute('aria-label', t('settings_btn'));
+      document.getElementById('clearInput').title = t('clear');
+      document.getElementById('clearInput').setAttribute('aria-label', t('clear'));
+      updateProviderHelp();
       document.getElementById('searchInput').placeholder = t('search_placeholder');
       document.getElementById('searchBtn').textContent = t('search_btn');
       document.getElementById('searchHint').textContent = t('search_hint');
@@ -468,7 +488,7 @@
       document.getElementById('cfgClearCache').textContent = t('cache_clear_btn');
       updateFuriganaButton();
       updatePinButton();
-      updateBadge(llmBadge.classList.contains('on'));
+      updateBadge(aiAvailable);
       updateHint();
       updateFavoritesTab();
     }
@@ -488,6 +508,7 @@
       document.documentElement.setAttribute('data-theme', theme);
       document.querySelectorAll('.theme-option').forEach(el => {
         el.classList.toggle('active', el.dataset.theme === theme);
+        el.setAttribute('aria-pressed', String(el.dataset.theme === theme));
       });
     }
 
@@ -501,6 +522,7 @@
       // 以 13px 为基准计算缩放比例，zoom 会等比缩放整个 UI
       const zoom = px / 13;
       document.body.style.zoom = zoom;
+      document.body.style.height = `${100 / zoom}vh`;
     }
 
     // 主题选择点击
@@ -515,15 +537,15 @@
       applyFontSize(val);
     });
     const searchBtn = document.getElementById('searchBtn');
-    const resultArea = document.getElementById('resultArea');
+    const searchInput = document.getElementById('searchInput');
+    const queryMode = document.getElementById('queryMode');
+    let aiAvailable = false;
     const settingsBtn = document.getElementById('settingsBtn');
     const settingsPanel = document.getElementById('settingsPanel');
     const llmBadge = document.getElementById('llmBadge');
     const furiganaToggleBtn = document.getElementById('furiganaToggleBtn');
     const pinWindowBtn = document.getElementById('pinWindowBtn');
     const compactWindowBtn = document.getElementById('compactWindowBtn');
-    let currentResultData = null;
-
     function updateFuriganaButton() {
       const enabled = window.appConfig?.showFurigana !== false;
       furiganaToggleBtn.setAttribute('aria-pressed', String(enabled));
@@ -558,83 +580,16 @@
 
     window.api.onAppConfigUpdated(config => {
       window.appConfig = config;
+      updateBadge(aiAvailable);
       updateFuriganaButton();
       if (currentResultData) renderResults(currentResultData);
     });
 
-    window.api.onLLMTranslation(({ text, translation }) => {
-      if (!currentResultData || currentResultData.originalText !== text) return;
-      currentResultData.llmAnalysis = { translation };
-      renderResults(currentResultData);
-    });
-    let activeSpeechButton = null;
-
-    function supportsSpeechSynthesis() {
-      return 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
-    }
-
-    function resetSpeechButton() {
-      if (!activeSpeechButton) return;
-      activeSpeechButton.classList.remove('speaking');
-      activeSpeechButton.innerHTML = '&#128266;';
-      activeSpeechButton.title = t('speak');
-      activeSpeechButton.setAttribute('aria-label', t('speak'));
-      activeSpeechButton = null;
-    }
-
-    function stopSpeaking() {
-      if (supportsSpeechSynthesis()) window.speechSynthesis.cancel();
-      resetSpeechButton();
-    }
-
-    function speakJapanese(text, button) {
-      if (!text) return;
-      if (!supportsSpeechSynthesis()) {
-        button.title = t('speech_unavailable');
-        button.setAttribute('aria-label', t('speech_unavailable'));
-        return;
-      }
-      if (activeSpeechButton === button) {
-        stopSpeaking();
-        return;
-      }
-
-      stopSpeaking();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'ja-JP';
-      utterance.rate = 0.9;
-      const japaneseVoice = window.speechSynthesis.getVoices()
-        .find(voice => voice.lang.toLowerCase().startsWith('ja'));
-      if (japaneseVoice) utterance.voice = japaneseVoice;
-
-      activeSpeechButton = button;
-      button.classList.add('speaking');
-      button.innerHTML = '&#9632;';
-      button.title = t('stop_speaking');
-      button.setAttribute('aria-label', t('stop_speaking'));
-      const finishSpeech = () => {
-        if (activeSpeechButton === button) resetSpeechButton();
-      };
-      utterance.onend = finishSpeech;
-      utterance.onerror = finishSpeech;
-      window.speechSynthesis.speak(utterance);
-    }
-
-    function escapeAttribute(value) {
-      return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-    }
-
-    function renderSpeakButton(text) {
-      if (!text) return '';
-      const label = t('speak');
-      return `<button class="speak-btn" data-speak-text="${escapeAttribute(text)}" title="${label}" aria-label="${label}">&#128266;</button>`;
-    }
-
     function updateLicenseStatus(status) {
       const statusEl = document.getElementById('licenseStatus');
       if (status.valid) {
-        statusEl.textContent = `${status.message}（${status.customerName}）`;
-        statusEl.style.color = 'var(--green-hover)';
+        statusEl.textContent = `${t('activated')}（${status.customerName}）`;
+        statusEl.style.color = 'var(--purple)';
       } else {
         statusEl.textContent = status.message;
         statusEl.style.color = 'var(--red)';
@@ -666,14 +621,35 @@
     }
 
     function updateBadge(enabled) {
-      if (enabled) {
-        llmBadge.textContent = 'AI';
-        llmBadge.className = 'ai-status on';
-      } else {
-        llmBadge.textContent = 'AI';
-        llmBadge.className = 'ai-status off';
-      }
+      aiAvailable = enabled;
+      const mode = enabled ? window.appConfig?.queryMode || 'deep' : 'local';
+      for (const radio of queryMode.elements) radio.checked = radio.value === mode;
+      const online = mode !== 'local';
+      llmBadge.className = `ai-status ${online ? 'on' : 'off'}`;
+      document.getElementById('privacyNotice').textContent = t(online ? 'privacyAI' : 'privacyLocal');
     }
+
+    queryMode.addEventListener('change', async event => {
+      const mode = event.target.value;
+      if (!aiAvailable && mode !== 'local') {
+        updateBadge(false);
+        alert(t('DISABLED'));
+        showSettingsPage('ai');
+        settingsBtn.click();
+        return;
+      }
+      queryMode.disabled = searchBtn.disabled = true;
+      try {
+        window.appConfig = await window.api.saveAppConfig({ queryMode: mode });
+        updateBadge(aiAvailable);
+      } catch (error) {
+        console.error('Saving query mode failed:', error);
+        updateBadge(aiAvailable);
+        alert(t('UNKNOWN'));
+      } finally {
+        queryMode.disabled = searchBtn.disabled = false;
+      }
+    });
 
     async function updateHint() {
       const appCfg = await window.api.getAppConfig();
@@ -682,17 +658,57 @@
       const hotkey = appCfg.hotkey || 'Ctrl+Shift+J';
       hintEl.innerHTML = `
         <p>${t('hint_1')}</p>
-        <p>复制后按 <kbd>${hotkey}</kbd> 快速查询</p>
+        <p>${t('hint_2_prefix')} <kbd>${escapeHtml(hotkey)}</kbd> ${t('hint_2_suffix')}</p>
       `;
     }
 
-    // 搜索
+    function foldInput(folded) {
+      document.querySelector('.search-box').hidden = folded;
+      document.getElementById('searchHint').hidden = folded;
+      document.getElementById('editInput').hidden = !folded;
+    }
+
+    function clearInput() {
+      resetQuery();
+      searchInput.value = '';
+      resultArea.innerHTML = '<div class="empty-state" id="hintArea"></div>';
+      updateHint();
+      foldInput(false);
+      searchInput.focus();
+    }
+
+    document.getElementById('clearInput').onclick = clearInput;
+    document.getElementById('editInput').onclick = () => { foldInput(false); searchInput.focus(); };
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || event.isComposing || settingsPanel.classList.contains('show')
+        || !document.getElementById('searchTab').classList.contains('active')
+        || document.querySelector(':popover-open')) return;
+      clearInput();
+    });
+    window.api.onOpenSettings(() => settingsBtn.click());
+    window.api.onLookupResult(data => {
+      resetQuery();
+      document.getElementById('tabSearch').click();
+      searchInput.value = data.originalText;
+      foldInput(!!window.appConfig?.foldInput);
+      displayLookup(data);
+    });
+
     async function doSearch() {
       const text = searchInput.value.trim();
-      if (!text) return;
+      if (!text || searchBtn.disabled) return;
+      const sequence = resetQuery();
+      foldInput(false);
       resultArea.innerHTML = `<div class="loading"><span class="spinner"></span>${t('loading')}</div>`;
-      
-      const data = await window.api.lookup(text);
+      let data;
+      try {
+        data = await window.api.lookup(text);
+      } catch (error) {
+        console.error('Lookup failed:', error);
+        if (sequence === querySequence) resultArea.textContent = t('UNKNOWN');
+        return;
+      }
+      if (sequence !== querySequence) return;
       if (data?.error === 'LICENSE_REQUIRED') {
         refreshLicenseStatus();
         return;
@@ -702,364 +718,17 @@
         return;
       }
       
-      renderResults(data);
-      window.api.historyAdd(text, data.mode);
-      
-      if (data.mode === 'sentence' && data.llmPending) {
-        const analysis = await window.api.llmAnalyze(text);
-        data.llmPending = false;
-        if (analysis) {
-          data.llmAnalysis = analysis;
-        }
-        if (currentResultData === data) renderResults(data);
-      }
+      foldInput(!!window.appConfig.foldInput);
+      displayLookup(data);
     }
 
     searchBtn.addEventListener('click', doSearch);
     searchInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      if (!e.isComposing && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         doSearch();
       }
     });
-
-    function renderResults(data) {
-      currentResultData = data;
-      let html = '';
-
-      if (data.mode === 'sentence') {
-        html += `<div class="pronunciation-toolbar">${renderSpeakButton(data.originalText)}</div>`;
-      }
-
-      if (data.mode === 'word') {
-        if (data.results && data.results.length > 0) {
-          for (const item of data.results) html += renderWordEntry(item);
-        } else {
-          html += `<div class="empty-state">${t('not_in_dict')}</div>`;
-        }
-      } else {
-        if (data.llmAnalysis) {
-          html += renderTokenParagraphs(data);
-          html += renderAIResult(data.llmAnalysis, data.tokens);
-          if (data.results && data.results.length > 0) {
-            html += `<details style="margin-top:12px;"><summary style="color:#6e7681;font-size:12px;cursor:pointer;">词典结果 (${data.results.length})</summary><div style="margin-top:8px;">`;
-            for (const item of data.results) html += renderWordEntry(item);
-            html += '</div></details>';
-          }
-        } else {
-          html += renderTokenParagraphs(data);
-          if (data.results && data.results.length > 0) {
-            for (const item of data.results) html += renderWordEntry(item);
-          }
-        }
-      }
-
-      if (data.mode === 'sentence' && data.llmPending) {
-        html += '<div class="loading"><span class="spinner"></span>AI 分析中...</div>';
-      }
-
-      resultArea.innerHTML = html;
-      updateFavButtons();
-
-      if (data.mode === 'sentence' && !data.llmAnalysis && !data.llmPending) {
-        const aiBtn = document.createElement('button');
-        aiBtn.className = 'btn-primary';
-        aiBtn.style.cssText = 'width:100%;margin-top:12px;';
-        aiBtn.textContent = t('ai_btn');
-        aiBtn.onclick = async () => {
-          aiBtn.textContent = t('ai_analyzing');
-          aiBtn.disabled = true;
-          data.llmPending = true;
-          renderResults(data);
-          const analysis = await window.api.llmAnalyze(data.originalText);
-          data.llmPending = false;
-          if (analysis) {
-            data.llmAnalysis = analysis;
-            renderResults(data);
-          } else {
-            aiBtn.textContent = t('ai_failed');
-          }
-        };
-        resultArea.appendChild(aiBtn);
-      }
-    }
-
-    function renderTokenRow(tokens) {
-      if (!tokens || tokens.length === 0) return '';
-      const posMap = {
-        '名詞': 'token-noun', '動詞': 'token-verb',
-        '形容詞': 'token-adj', '形容動詞': 'token-adj',
-        '副詞': 'token-adv', '助詞': 'token-particle',
-        '助動詞': 'token-aux'
-      };
-      const spans = tokens
-        .filter(t => t.surface_form && t.surface_form.trim())
-        .map(t => {
-          const cls = posMap[t.pos] || 'token-other';
-          return `<span class="token ${cls}" title="${t.pos || ''}">${renderFurigana(t.surface_form, t.reading)}</span>`;
-        }).join('');
-      return `<div class="token-row">${spans}</div>`;
-    }
-
-    function renderTokenParagraphs(data) {
-      if (!Array.isArray(data.paragraphs) || data.paragraphs.length < 2) {
-        return renderTokenRow(data.tokens);
-      }
-      const rows = data.paragraphs.map(paragraph => renderTokenRow(paragraph.tokens)).filter(Boolean);
-      return rows.length > 1 ? `<div class="token-paragraphs">${rows.join('')}</div>` : rows.join('');
-    }
-
-    function renderFurigana(surface, reading) {
-      if (window.appConfig?.showFurigana === false) return surface;
-      if (!/[\u3400-\u9fff々]/.test(surface) || !reading) return surface;
-
-      const parts = surface.match(/[\u3400-\u9fff々]+|[^\u3400-\u9fff々]+/g) || [];
-      if (parts.length === 1) return `<ruby>${surface}<rt>${reading}</rt></ruby>`;
-
-      let remainingReading = reading;
-      return parts.map((part, index) => {
-        if (!/[\u3400-\u9fff々]/.test(part)) {
-          if (remainingReading.startsWith(part)) remainingReading = remainingReading.slice(part.length);
-          return part;
-        }
-        const nextKana = parts.slice(index + 1).find(next => !/[\u3400-\u9fff々]/.test(next));
-        const readingEnd = nextKana ? remainingReading.indexOf(nextKana) : remainingReading.length;
-        if (readingEnd < 0) return part;
-        const kana = remainingReading.slice(0, readingEnd);
-        remainingReading = remainingReading.slice(readingEnd);
-        return kana ? `<ruby>${part}<rt>${kana}</rt></ruby>` : part;
-      }).join('');
-    }
-
-    function escapeHtml(value) {
-      return String(value ?? '').replace(/[&<>"']/g, char => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[char]));
-    }
-
-    function canonicalizeWord(word, tokens) {
-      const surface = word.surface || word.word || '';
-      const token = (tokens || []).find(item => item.surface_form === surface);
-      if (!token || !token.basic_form || token.basic_form === '*') return word;
-      return {
-        ...word,
-        word: token.basic_form,
-        reading: token.reading || word.reading,
-        surface
-      };
-    }
-
-    function renderSentenceAnalysis(sentences, tokens) {
-      return sentences.map((s, index) => {
-        let html = `<div class="ai-section" style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;">
-          <div class="ai-section-title">第${index + 1}句</div>
-          <div style="font-size:15px;color:var(--text-primary);line-height:1.6;margin-bottom:8px;">${escapeHtml(s.original)}</div>`;
-
-        if (s.words && s.words.length > 0) {
-          html += '<div class="ai-section-title">单词</div>';
-          for (const rawWord of s.words) {
-            const w = canonicalizeWord(rawWord, tokens);
-            const badge = w.jlpt ? `<span class="badge badge-jlpt vocab-badge">${w.jlpt}</span>` : '';
-            const posText = formatPos(w.pos);
-            const posBadge = posText ? `<span style="color:var(--text-faint);font-size:12px;">[${posText}]</span>` : '';
-            const surface = w.surface && w.surface !== w.word ? `<span style="color:var(--text-faint);font-size:12px;margin-left:6px;">（句中：${escapeHtml(w.surface)}）</span>` : '';
-            const conjugation = (s.conjugation || []).find(item => item.surface === w.surface);
-            const form = conjugation?.form ? `<span style="color:var(--text-faint);font-size:12px;margin-left:6px;">（${escapeHtml(conjugation.form)}）</span>` : '';
-            html += `<div class="vocab-row"><span class="vocab-word">${escapeHtml(w.word)}</span><span class="vocab-reading">${escapeHtml(w.reading)}</span>${surface}${form}${posBadge}<span class="vocab-meaning">${escapeHtml(w.meaning)}</span>${badge}</div>`;
-          }
-        }
-
-        if (s.grammar && s.grammar.length > 0) {
-          html += '<div class="ai-section-title" style="margin-top:10px;">语法</div>';
-          for (const g of s.grammar) {
-            const badge = g.jlpt ? `<span class="badge badge-jlpt">${g.jlpt}</span>` : '';
-            const examples = (g.examples || []).map(example =>
-              `<div style="margin-top:3px;">例：${escapeHtml(example.ja)}<br><span style="color:var(--text-muted);">${escapeHtml(example.zh)}</span></div>`
-            ).join('');
-            html += `<div class="grammar-item">
-              <div class="grammar-pattern">${escapeHtml(g.pattern)}${badge}</div>
-              ${g.meaning ? `<div class="grammar-desc"><b>意思：</b>${escapeHtml(g.meaning)}</div>` : ''}
-              ${g.connection ? `<div class="grammar-desc"><b>接续：</b>${escapeHtml(g.connection)}</div>` : ''}
-              <div class="grammar-desc"><b>说明：</b>${escapeHtml(g.explanation)}</div>
-              ${g.usage ? `<div class="grammar-desc"><b>本句：</b>${escapeHtml(g.usage)}</div>` : ''}
-              ${examples}
-            </div>`;
-          }
-        }
-
-        if (s.conjugation && s.conjugation.length > 0) {
-          const rows = s.conjugation.map(item =>
-            `<div class="conj-row"><span style="color:var(--text-primary);font-weight:500;">${escapeHtml(item.surface)}</span><span style="color:var(--text-faint);font-size:12px;">（${escapeHtml(item.form)}）</span><span style="color:var(--text-muted);font-size:12px;margin-left:8px;">← ${escapeHtml(item.base)}</span></div>`
-          ).join('');
-          html += `<div class="ai-section-title" style="margin-top:10px;">变形</div><div class="conjugation-text">${rows}</div>`;
-        }
-
-        html += `<div class="ai-translation" style="margin-top:8px;"><b>翻译：</b>${escapeHtml(s.translation)}</div></div>`;
-        return html;
-      }).join('');
-    }
-
-    function renderAIResult(a, tokens) {
-      let html = '<div class="ai-result">';
-
-      const hasSentenceAnalysis = Array.isArray(a.sentences) && a.sentences.length > 0;
-      if (!hasSentenceAnalysis && a.translation) {
-        html += `<div class="ai-translation">${escapeHtml(a.translation)}</div>`;
-      }
-
-      if (hasSentenceAnalysis) {
-        html += renderSentenceAnalysis(a.sentences);
-      }
-
-      if (hasSentenceAnalysis) return html + '</div>';
-
-      if (a.conjugation) {
-        // conjugation 新格式：[{surface, base, form}]
-        const items = Array.isArray(a.conjugation) ? a.conjugation : [];
-        const rows = items.map(item => {
-          // 兼容旧格式 chain
-          if (item.chain) {
-            const chain = item.chain.replace(/\s*>\s*/g, ' → ');
-            const surface = item.surface ? `<span style="color:var(--text-primary);font-weight:500;">${item.surface}</span>` : '';
-            return `<div class="conj-row">${surface}<span class="conj-chain" style="color:var(--text-muted);margin-left:6px;">${chain}</span></div>`;
-          }
-          // 新格式：投入します（ます形）
-          const base = item.base || '';
-          const form = item.form || '';
-          const surface = item.surface || '';
-          const formTag = form ? `<span style="color:var(--text-faint);font-size:12px;">（${form}）</span>` : '';
-          const baseHint = base ? `<span style="color:var(--text-muted);font-size:12px;margin-left:8px;">← ${base}</span>` : '';
-          return `<div class="conj-row">
-            <span style="color:var(--text-primary);font-weight:500;">${surface}</span>${formTag}${baseHint}
-          </div>`;
-        }).join('');
-        html += `<div class="ai-section"><div class="ai-section-title">变形</div><div class="conjugation-text">${rows}</div></div>`;
-      }
-
-      if (a.grammar && a.grammar.length > 0) {
-        html += '<div class="ai-section"><div class="ai-section-title">语法</div>';
-        for (const g of a.grammar) {
-          const badge = g.jlpt ? `<span class="badge badge-jlpt">${escapeHtml(g.jlpt)}</span>` : '';
-          html += `<div class="grammar-item"><div class="grammar-pattern">${escapeHtml(g.pattern)}${badge}</div><div class="grammar-desc">${escapeHtml(g.explanation)}</div></div>`;
-        }
-        html += '</div>';
-      }
-
-      if (a.words && a.words.length > 0) {
-        html += '<div class="ai-section"><div class="ai-section-title">词汇</div>';
-        for (const w of a.words) {
-          const jlptBadge = w.jlpt ? `<span class="badge badge-jlpt vocab-badge">${escapeHtml(w.jlpt)}</span>` : '';
-          const posText = formatPos(w.pos);
-          const posBadge = posText ? `<span style="color:var(--text-faint);font-size:12px;flex-shrink:0;">[${posText}]</span>` : '';
-          const speakBtn = renderSpeakButton(w.reading || w.word);
-          const surface = w.surface && w.surface !== w.word ? `<span style="color:var(--text-faint);font-size:12px;margin-left:6px;">（句中：${w.surface}）</span>` : '';
-          html += `<div class="vocab-row">
-            <span class="vocab-word">${escapeHtml(w.word)}</span>
-            <span class="vocab-reading">${escapeHtml(w.reading)}</span>
-          ${surface}
-            ${speakBtn}
-            ${posBadge}
-            <span class="vocab-meaning">${escapeHtml(w.meaning)}</span>
-            ${jlptBadge}
-          </div>`;
-        }
-        html += '</div>';
-      }
-
-      html += '</div>';
-      return html;
-    }
-
-    function renderWordEntry(item) {
-      const word = item.kanji || item.surface || '';
-      const reading = item.reading || '';
-      const meaning = item.meaning || '';
-      const jlptBadge = item.jlpt_level ? `<span class="badge badge-jlpt">N${item.jlpt_level}</span>` : '';
-      const posBadge = item.pos ? `<span class="badge badge-pos">${formatPos(item.pos)}</span>` : '';
-      const favBtn = `<button class="fav-btn" data-word="${word}" data-reading="${reading}" data-meaning="${meaning.replace(/"/g, '&quot;')}" data-jlpt="${item.jlpt_level || ''}" data-pos="${item.pos || ''}">☆</button>`;
-      const speakBtn = renderSpeakButton(reading || word);
-      
-      return `<div class="word-entry">
-        <span class="word-text">${word}</span>
-        <span class="word-reading">${reading}</span>
-        <span class="word-meaning">${meaning}</span>
-        <div class="word-meta">${jlptBadge}${posBadge}${speakBtn}${favBtn}</div>
-      </div>`;
-    }
-
-    // 词性格式化：转换为简洁标注
-    function formatPos(pos) {
-      if (!pos) return '';
-      // 日文词性（AI 返回）
-      if (pos === '名詞' || pos === '名詞・普通名詞') return '名';
-      if (pos === '動詞' || pos === '動詞・一般') return '动';
-      if (pos === '形容詞' || pos === '形容詞・一般') return 'い形';
-      if (pos === '形容動詞' || pos === 'ナ形容詞') return 'な形';
-      if (pos === '副詞') return '副';
-      if (pos === '接続詞') return '接';
-      if (pos === '感動詞') return '感';
-      if (pos === '助詞') return '助';
-      if (pos === '代名詞') return '代';
-      // 中文词性（词典存储）
-      if (pos.includes('五段') || pos.startsWith('v5')) return '动1';
-      if (pos.includes('一段') || pos === 'v1') return '动2';
-      if (pos.includes('サ変') || pos === 'vs' || pos === 'vs-i') return '动3';
-      if (pos.includes('カ変') || pos === 'vk') return '动3';
-      if (pos.includes('い形') || pos === 'adj-i') return 'い形';
-      if (pos.includes('な形') || pos === 'adj-na') return 'な形';
-      if (pos === '名词' || pos === 'n') return '名';
-      if (pos === '副词' || pos === 'adv') return '副';
-      if (pos === '接续词' || pos === 'conj') return '接';
-      if (pos === '感叹词' || pos === 'int') return '感';
-      if (pos === '助词' || pos === 'prt') return '助';
-      if (pos === '代词' || pos === 'pn') return '代';
-      if (pos.includes('动词') || pos.startsWith('v')) return '动';
-      return pos;
-    }
-
-    // 收藏按钮点击事件（事件委托）
-    resultArea.addEventListener('click', async (e) => {
-      const speakBtn = e.target.closest('.speak-btn');
-      if (speakBtn) {
-        speakJapanese(speakBtn.dataset.speakText, speakBtn);
-        return;
-      }
-
-      if (e.target.classList.contains('fav-btn')) {
-        const btn = e.target;
-        const item = {
-          word: btn.dataset.word,
-          reading: btn.dataset.reading,
-          meaning: btn.dataset.meaning,
-          jlpt_level: btn.dataset.jlpt ? parseInt(btn.dataset.jlpt) : null,
-          pos: btn.dataset.pos
-        };
-        
-        const result = await window.api.favoritesAdd(item);
-        if (result.success) {
-          btn.textContent = '★';
-          btn.classList.add('saved');
-          btn.title = t('fav_added');
-        } else if (result.message === 'already_exists') {
-          btn.textContent = '★';
-          btn.classList.add('saved');
-          btn.title = t('fav_added');
-        }
-      }
-    });
-
-    // 检查并更新收藏状态
-    async function updateFavButtons() {
-      const buttons = resultArea.querySelectorAll('.fav-btn');
-      for (const btn of buttons) {
-        const isFav = await window.api.favoritesCheck(btn.dataset.word);
-        if (isFav) {
-          btn.textContent = '★';
-          btn.classList.add('saved');
-          btn.title = t('fav_added');
-        }
-      }
-    }
 
     // 标签页切换
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -1077,115 +746,26 @@
       });
     });
 
-    // 加载历史记录
-    async function loadHistoryList() {
-      const history = await window.api.historyGet();
-      const countEl = document.getElementById('historyCount');
-      const areaEl = document.getElementById('historyArea');
-      
-      if (!history || history.length === 0) {
-        countEl.textContent = '';
-        areaEl.innerHTML = `<div class="empty-state">${t('history_empty')}</div>`;
-        return;
-      }
-      
-      countEl.textContent = `${history.length} 条记录`;
-      
-      let html = '';
-      for (const item of history) {
-        const time = new Date(item.createdAt).toLocaleString();
-        html += `<div class="history-entry" data-text="${item.text.replace(/"/g, '&quot;')}">
-          <span class="history-text">${item.text}</span>
-          <span class="history-time">${time}</span>
-          <button class="delete-btn" data-id="${item.id}">✕</button>
-        </div>`;
-      }
-      areaEl.innerHTML = html;
-    }
-
-    // 历史记录事件委托
-    document.getElementById('historyArea').addEventListener('click', async (e) => {
-      if (e.target.classList.contains('delete-btn')) {
-        e.stopPropagation();
-        const id = parseInt(e.target.dataset.id);
-        await window.api.historyRemove(id);
-        loadHistoryList();
-        return;
-      }
-      
-      const item = e.target.closest('.history-entry');
-      if (item) {
-        const text = item.dataset.text;
-        searchInput.value = text;
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-        document.getElementById('tabSearch').classList.add('active');
-        document.getElementById('searchTab').classList.add('active');
-        doSearch();
-      }
-    });
-
-    // 清空历史按钮
-    document.getElementById('clearHistoryBtn').addEventListener('click', async () => {
-      if (confirm(t('history_clear_confirm'))) {
-        await window.api.historyClear();
-        loadHistoryList();
-      }
-    });
-
-    // 加载生词本
-    async function loadFavorites() {
-      const favorites = await window.api.favoritesGet();
-      updateFavoritesTab(favorites);
-    }
-
-    // 更新生词本显示
-    async function updateFavoritesTab(favorites) {
-      if (!favorites) {
-        favorites = await window.api.favoritesGet();
-      }
-      
-      const countEl = document.getElementById('favCount');
-      const areaEl = document.getElementById('favoritesArea');
-      
-      if (!favorites || favorites.length === 0) {
-        countEl.textContent = '';
-        areaEl.innerHTML = `<div class="empty-state">${t('fav_empty')}</div>`;
-        return;
-      }
-      
-      countEl.textContent = `${favorites.length} 个单词`;
-      
-      let html = '';
-      for (const item of favorites) {
-        const jlptBadge = item.jlpt_level ? `<span class="badge badge-jlpt">N${item.jlpt_level}</span>` : '';
-        
-        html += `<div class="fav-entry" data-id="${item.id}">
-          <div>
-            <span class="fav-word">${item.word}</span>
-            <span class="fav-reading">${item.reading}</span>
-          </div>
-          <span class="fav-meaning">${item.meaning}</span>
-          <div class="fav-actions">${jlptBadge}<button class="delete-btn" data-id="${item.id}">✕</button></div>
-        </div>`;
-      }
-      areaEl.innerHTML = html;
-    }
-
-    // 生词本事件委托
-    document.getElementById('favoritesArea').addEventListener('click', async (e) => {
-      if (e.target.classList.contains('delete-btn')) {
-        const id = parseInt(e.target.dataset.id);
-        await window.api.favoritesRemove(id);
-        loadFavorites();
-      }
-    });
-
     // 设置面板
+    function showSettingsPage(page) {
+      for (const btn of settingsPanel.querySelectorAll('[data-page]')) {
+        btn.setAttribute('aria-pressed', String(btn.dataset.page === page));
+        document.getElementById(btn.dataset.page).hidden = btn.dataset.page !== page;
+      }
+      settingsPanel.querySelector('.settings-pages').scrollTop = 0;
+      document.getElementById('dictPanel').open = page === 'dictionaries';
+    }
+    settingsPanel.querySelectorAll('[data-page]').forEach(btn => {
+      btn.addEventListener('click', () => showSettingsPage(btn.dataset.page));
+    });
     settingsBtn.addEventListener('click', async () => {
       const config = await window.api.llmGetConfig();
       const appCfg = await window.api.getAppConfig();
       document.getElementById('cfgLang').value = appCfg.lang || 'zh';
+      document.getElementById('cfgTarget').value = appCfg.translationTarget || 'zh';
+      document.getElementById('cfgHistory').checked = appCfg.saveHistory !== false;
+      document.getElementById('cfgCache').checked = appCfg.saveCache !== false;
+      document.getElementById('cfgFold').checked = !!appCfg.foldInput;
       document.getElementById('cfgHotkey').value = appCfg.hotkey || 'Ctrl+Shift+J';
       document.getElementById('cfgFont').value = appCfg.font || 'system';
       const savedSize = appCfg.fontSize || 13;
@@ -1193,7 +773,7 @@
       document.getElementById('cfgFontSizeVal').textContent = savedSize + 'px';
       document.getElementById('cfgShowFurigana').checked = appCfg.showFurigana !== false;
       await refreshLicenseStatus();
-      applyTheme(appCfg.theme || 'dark'); // 同步主题选中状态
+      applyTheme(appCfg.theme || 'light');
       document.getElementById('cfgProvider').value = config.provider || 'azure';
       document.getElementById('cfgEnabled').checked = config.enabled || false;
       fillProviderFields(config.provider, config.providers);
@@ -1212,7 +792,7 @@
       const btn = document.getElementById('checkUpdateBtn');
       const result = document.getElementById('updateCheckResult');
       btn.disabled = true;
-      btn.textContent = '检查中...';
+      btn.textContent = t('loading');
       result.style.color = 'var(--text-faint)';
       result.textContent = '';
 
@@ -1220,44 +800,44 @@
 
       if (res.status === 'dev') {
         result.style.color = 'var(--text-faint)';
-        result.textContent = '开发模式，无法检查更新';
+        result.textContent = t('devUpdate');
       } else if (res.status === 'error') {
         result.style.color = 'var(--red)';
-        result.textContent = '检查失败：' + (res.message || '网络错误');
+        result.textContent = res.message || t('NETWORK');
       } else {
         // status === 'checking'，等待事件回调
         const timer = setTimeout(() => {
           result.style.color = 'var(--text-faint)';
-          result.textContent = '检查超时，请稍后重试';
-          btn.textContent = '检查更新';
+          result.textContent = t('TIMEOUT');
+          btn.textContent = t('checkUpdate');
           btn.disabled = false;
         }, 10000);
 
         window.api.onUpdateAvailable((info) => {
           clearTimeout(timer);
           result.style.color = 'var(--accent)';
-          result.textContent = `发现新版本 v${info.version}，请在顶部提示栏下载`;
-          btn.textContent = '检查更新';
+          result.textContent = `${t('available')} v${info.version}`;
+          btn.textContent = t('checkUpdate');
           btn.disabled = false;
         });
         window.api.onUpdateNotAvailable(() => {
           clearTimeout(timer);
           result.style.color = 'var(--text-faint)';
-          result.textContent = '已是最新版本 ✓';
-          btn.textContent = '检查更新';
+          result.textContent = t('latest') + ' ✓';
+          btn.textContent = t('checkUpdate');
           btn.disabled = false;
         });
         window.api.onUpdateError((msg) => {
           clearTimeout(timer);
           result.style.color = 'var(--red)';
-          result.textContent = '检查失败：' + msg;
-          btn.textContent = '检查更新';
+          result.textContent = msg || t('NETWORK');
+          btn.textContent = t('checkUpdate');
           btn.disabled = false;
         });
         return; // 等事件，不在这里恢复按钮
       }
 
-      btn.textContent = '检查更新';
+      btn.textContent = t('checkUpdate');
       btn.disabled = false;
     });
 
@@ -1268,6 +848,8 @@
     });
 
     function fillProviderFields(provider, providers) {
+      updateProviderHelp();
+      document.getElementById('testStatus').textContent = '';
       const p = providers[provider] || {};
       document.getElementById('cfgApiKey').value = p.apiKey || '';
       document.getElementById('cfgModel').value = p.model || '';
@@ -1286,6 +868,45 @@
         document.getElementById('cfgDeepseekThinking').checked = p.thinking || false;
       }
     }
+
+    function updateProviderHelp() {
+      const provider = document.getElementById('cfgProvider').value;
+      document.getElementById('providerHelp').textContent = provider === 'ollama' ? t('ollamaHelp')
+        : `${provider === 'azure' ? t('azureHelp') + ' ' : ''}${t('keyHelp')}`;
+    }
+
+    async function providerConfig() {
+      const provider = document.getElementById('cfgProvider').value;
+      const enabled = document.getElementById('cfgEnabled').checked;
+      const { providers } = await window.api.llmGetConfig();
+      providers[provider] = {
+        ...providers[provider],
+        apiKey: document.getElementById('cfgApiKey').value.trim(),
+        model: document.getElementById('cfgModel').value.trim(),
+        baseUrl: document.getElementById('cfgBaseUrl').value.trim(),
+        ...(provider === 'azure' ? {
+          azureDeployment: document.getElementById('cfgAzureDeployment').value.trim(),
+          azureApiVersion: document.getElementById('cfgAzureApiVersion').value.trim()
+        } : {}),
+        ...(provider === 'deepseek' ? { thinking: document.getElementById('cfgDeepseekThinking').checked } : {})
+      };
+      return { provider, enabled, providers };
+    }
+
+    document.getElementById('cfgTest').onclick = async event => {
+      const btn = event.currentTarget;
+      const status = document.getElementById('testStatus');
+      btn.disabled = true;
+      status.textContent = t('testing');
+      try {
+        const result = await window.api.testConnection(await providerConfig());
+        status.textContent = t(result.success ? 'connected' : result.error || 'UNKNOWN');
+      } catch (error) {
+        console.error('Connection test failed:', error);
+        status.textContent = t('UNKNOWN');
+      } finally { btn.disabled = false; }
+    };
+    document.getElementById('cfgClearHistory').onclick = () => document.getElementById('clearHistoryBtn').click();
 
     // 语言切换实时预览
     document.getElementById('cfgLang').addEventListener('change', (e) => {
@@ -1310,9 +931,14 @@
       document.getElementById('cfgHotkey').value = parts.join('+');
     });
 
-    document.getElementById('cfgCancel').addEventListener('click', () => {
+    function cancelSettings() {
+      currentLang = window.appConfig.lang || 'zh';
+      applyLanguage();
+      applyTheme(window.appConfig.theme || 'light');
+      applyFontSize(window.appConfig.fontSize || 13);
       settingsPanel.classList.remove('show');
-    });
+    }
+    document.getElementById('cfgCancel').addEventListener('click', cancelSettings);
 
     document.getElementById('cfgClearCache').addEventListener('click', async () => {
       const btn = document.getElementById('cfgClearCache');
@@ -1332,7 +958,9 @@
     async function loadPromptContent() {
       const result = await window.api.promptGetActive(currentPromptType);
       document.getElementById('cfgPrompt').value = result.content;
-      document.getElementById('promptStatus').textContent = result.isCustom ? '（自定义）' : '（默认）';
+      const status = document.getElementById('promptStatus');
+      status.dataset.label = result.isCustom ? 'custom' : 'standard';
+      status.textContent = t(status.dataset.label);
     }
     
     document.getElementById('cfgPromptType').addEventListener('change', (e) => {
@@ -1343,12 +971,12 @@
     document.getElementById('cfgResetPrompt').addEventListener('click', async () => {
       const btn = document.getElementById('cfgResetPrompt');
       btn.disabled = true;
-      btn.textContent = '重置中...';
+      btn.textContent = t('loading');
       await window.api.promptReset(currentPromptType);
       await loadPromptContent();
-      btn.textContent = '已恢复默认';
+      btn.textContent = t('standard');
       setTimeout(() => {
-        btn.textContent = '恢复默认';
+        btn.textContent = t('reset');
         btn.disabled = false;
       }, 1500);
     });
@@ -1357,12 +985,12 @@
       const btn = document.getElementById('cfgSavePrompt');
       const prompt = document.getElementById('cfgPrompt').value;
       btn.disabled = true;
-      btn.textContent = '保存中...';
+      btn.textContent = t('loading');
       await window.api.promptSave(currentPromptType, prompt);
       await loadPromptContent();
-      btn.textContent = '已保存';
+      btn.textContent = t('settings_saved');
       setTimeout(() => {
-        btn.textContent = '保存提示词';
+        btn.textContent = t('savePrompt');
         btn.disabled = false;
       }, 1500);
     });
@@ -1372,44 +1000,29 @@
       const newHotkey = document.getElementById('cfgHotkey').value;
       const newFont = document.getElementById('cfgFont').value;
       const newFontSize = parseInt(document.getElementById('cfgFontSize').value) || 13;
-      const newTheme = document.querySelector('.theme-option.active')?.dataset.theme || 'dark';
+      const newTheme = document.querySelector('.theme-option.active')?.dataset.theme || 'light';
       const showFurigana = document.getElementById('cfgShowFurigana').checked;
       const hotkeyResult = await window.api.setHotkey(newHotkey);
 
       // 保存语言、主题、字体
-      const updatedAppConfig = await window.api.saveAppConfig({ lang: newLang, theme: newTheme, font: newFont, fontSize: newFontSize, showFurigana });
+      const config = await providerConfig();
+      const { enabled: enabledChecked, provider } = config;
+      const apiKeyValue = config.providers[provider].apiKey;
+      await window.api.llmSaveConfig(config);
+      const updatedAppConfig = await window.api.saveAppConfig({
+        lang: newLang, theme: newTheme, font: newFont, fontSize: newFontSize, showFurigana,
+        saveHistory: document.getElementById('cfgHistory').checked,
+        saveCache: document.getElementById('cfgCache').checked,
+        translationTarget: document.getElementById('cfgTarget').value,
+        foldInput: document.getElementById('cfgFold').checked
+      });
+      if (!updatedAppConfig.foldInput) foldInput(false);
       window.appConfig = updatedAppConfig;
       currentLang = newLang;
       applyFont(newFont);
       applyFontSize(newFontSize);
       applyLanguage();
       if (currentResultData) renderResults(currentResultData);
-
-      // 保存 LLM 配置：把当前字段存到对应的 provider 下
-      const provider = document.getElementById('cfgProvider').value;
-      const enabledChecked = document.getElementById('cfgEnabled').checked;
-      const apiKeyValue = document.getElementById('cfgApiKey').value.trim();
-      const currentConfig = await window.api.llmGetConfig();
-      const providers = currentConfig.providers || {};
-      providers[provider] = {
-        ...(providers[provider] || {}),
-        apiKey: apiKeyValue,
-        model: document.getElementById('cfgModel').value,
-        baseUrl: document.getElementById('cfgBaseUrl').value,
-        ...(provider === 'azure' ? {
-          azureDeployment: document.getElementById('cfgAzureDeployment').value,
-          azureApiVersion: document.getElementById('cfgAzureApiVersion').value
-        } : {}),
-        ...(provider === 'deepseek' ? {
-          thinking: document.getElementById('cfgDeepseekThinking').checked
-        } : {})
-      };
-
-      await window.api.llmSaveConfig({
-        provider: provider,
-        enabled: enabledChecked,
-        providers: providers
-      });
 
       const enabled = await window.api.llmIsEnabled();
       updateBadge(enabled);
@@ -1422,7 +1035,7 @@
       } else if (enabledChecked && provider !== 'ollama' && !apiKeyValue) {
         // 启用了 AI 但 key 为空，给出警告
         msg.style.color = '#f0883e';
-        msg.textContent = '⚠ 已保存，但 API Key 为空，AI 功能无法使用';
+        msg.textContent = '⚠ ' + t('emptyKey');
       } else {
         msg.style.color = '#2ecc71';
         msg.textContent = t('settings_saved');
@@ -1433,7 +1046,7 @@
     });
 
     settingsPanel.addEventListener('click', (e) => {
-      if (e.target === settingsPanel) settingsPanel.classList.remove('show');
+      if (e.target === settingsPanel) cancelSettings();
     });
 
     // 初始化
@@ -1444,12 +1057,13 @@
       updatePinButton(appCfg.mainAlwaysOnTop === true);
       currentLang = appCfg.lang || 'zh';
       // 应用主题和字体
-      applyTheme(appCfg.theme || 'dark');
+      applyTheme(appCfg.theme || 'light');
       applyFont(appCfg.font || 'system');
       applyFontSize(appCfg.fontSize || 13);
       applyLanguage();
       await refreshLicenseStatus();
-      initLLMStatus();
+      await initLLMStatus();
+      queryMode.disabled = false;
       initUpdater();
     }
 
@@ -1469,13 +1083,13 @@
       dismissBtn.addEventListener('click', hideBar);
 
       window.api.onUpdateAvailable((info) => {
-        msg.textContent = `发现新版本 v${info.version}，是否下载？`;
-        actionBtn.textContent = '下载';
+        msg.textContent = `${t('available')} v${info.version}`;
+        actionBtn.textContent = t('download');
         actionBtn.style.display = 'inline-block';
         actionBtn.onclick = () => {
           actionBtn.style.display = 'none';
           progressWrap.style.display = 'flex';
-          msg.textContent = '正在下载更新...';
+          msg.textContent = t('downloading');
           window.api.downloadUpdate();
         };
         showBar();
@@ -1488,8 +1102,8 @@
 
       window.api.onUpdateDownloaded((info) => {
         progressWrap.style.display = 'none';
-        msg.textContent = `v${info.version} 已下载，重启后生效`;
-        actionBtn.textContent = '立即重启';
+        msg.textContent = `v${info.version} ${t('downloaded')}`;
+        actionBtn.textContent = t('restart');
         actionBtn.style.display = 'inline-block';
         actionBtn.onclick = () => window.api.installUpdate();
         showBar();

@@ -5,40 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JLPT Popup</title>
   <style>
-    :root, [data-theme="dark"] {
-      --bg-base:    #0d1117;
-      --bg-surface: #161b22;
-      --bg-input:   #21262d;
-      --border:     #21262d;
-      --border-sub: #30363d;
-      --text-primary:   #e6edf3;
-      --text-secondary: #c9d1d9;
-      --text-muted:     #8b949e;
-      --text-faint:     #6e7681;
-      --accent:     #58a6ff;
-      --accent-bg:  #388bfd26;
-      --purple-bg:  #a371f726;
-      --purple:     #a371f7;
-      --orange:     #f0883e;
-      --scrollbar:  #30363d;
-    }
-    [data-theme="light"] {
-      --bg-base:    #ffffff;
-      --bg-surface: #f6f8fa;
-      --bg-input:   #f6f8fa;
-      --border:     #d0d7de;
-      --border-sub: #d0d7de;
-      --text-primary:   #1f2328;
-      --text-secondary: #24292f;
-      --text-muted:     #57606a;
-      --text-faint:     #6e7781;
-      --accent:     #0969da;
-      --accent-bg:  #0969da1a;
-      --purple-bg:  #8250df1a;
-      --purple:     #8250df;
-      --orange:     #bc4c00;
-      --scrollbar:  #d0d7de;
-    }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif);
@@ -101,13 +67,16 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     .no-result { color: var(--text-faint); text-align: center; padding: 24px; font-size: 13px; }
   </style>
+  <link rel="stylesheet" href="results.css">
 </head>
 <body>
   <div class="topbar">
+    <span class="brand-mark" aria-hidden="true">あ</span>
     <span class="query-text" id="originalText"></span>
     <div class="topbar-actions">
+      <button class="tool-btn" id="openMain">↗</button>
       <button class="tool-btn" id="furiganaToggleBtn" type="button" title="切换原文假名标注" aria-label="切换原文假名标注" aria-pressed="true">あ</button>
-      <button class="tool-btn" id="pinWindowBtn" type="button" title="取消置顶" aria-label="取消置顶" aria-pressed="true">📌</button>
+      <button class="tool-btn" id="pinWindowBtn" type="button" title="取消置顶" aria-label="取消置顶" aria-pressed="true"></button>
       <button class="close-btn" id="closeBtn" title="关闭" aria-label="关闭">✕</button>
     </div>
   </div>
@@ -115,15 +84,17 @@
     <div class="no-result">查询中...</div>
   </div>
 
+  <script src="i18n.js"></script>
+  <script src="results.js"></script>
   <script>
     const originalText = document.getElementById('originalText');
     const content = document.getElementById('content');
     document.getElementById('closeBtn').addEventListener('click', () => window.api.closePopup());
 
     // 同步主题和字体
-    window.api.getAppConfig().then(cfg => {
+    function applyPopupAppearance(cfg) {
       window.appConfig = cfg;
-      if (cfg.theme) document.documentElement.setAttribute('data-theme', cfg.theme);
+      document.documentElement.setAttribute('data-theme', cfg.theme || 'light');
       const fontMap = {
         system: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif',
         sans:   '"Segoe UI", "Helvetica Neue", Arial, sans-serif',
@@ -138,17 +109,29 @@
       }
       if (cfg.fontSize) {
         document.body.style.zoom = cfg.fontSize / 13;
+        document.body.style.height = `${1300 / cfg.fontSize}vh`;
       }
-    });
+    }
 
-    let currentData = null;
+    document.getElementById('openMain').onclick = () => {
+      if (currentResultData) window.api.openLookup(currentResultData, false);
+    };
+    function localizePopup(config) {
+      currentLang = config.lang || 'zh';
+      document.documentElement.lang = currentLang;
+      document.getElementById('openMain').title = t('openMain');
+      document.getElementById('openMain').setAttribute('aria-label', t('openMain'));
+      document.getElementById('closeBtn').title = t('close');
+      document.getElementById('closeBtn').setAttribute('aria-label', t('close'));
+      pinWindowBtn.title = t(config.popupAlwaysOnTop !== false ? 'pin_off' : 'pin_on');
+    }
     const furiganaToggleBtn = document.getElementById('furiganaToggleBtn');
     const pinWindowBtn = document.getElementById('pinWindowBtn');
 
     function updateFuriganaButton() {
       const enabled = window.appConfig?.showFurigana !== false;
       furiganaToggleBtn.setAttribute('aria-pressed', String(enabled));
-      furiganaToggleBtn.title = enabled ? '隐藏原文假名标注' : '显示原文假名标注';
+      furiganaToggleBtn.title = t(enabled ? 'furigana_hide' : 'furigana_show');
       furiganaToggleBtn.setAttribute('aria-label', furiganaToggleBtn.title);
     }
 
@@ -158,280 +141,36 @@
       });
       window.appConfig = updatedConfig;
       updateFuriganaButton();
-      if (currentData?.mode === 'sentence') renderSentenceMode(currentData);
     });
 
     pinWindowBtn.addEventListener('click', async () => {
       const alwaysOnTop = await window.api.toggleAlwaysOnTop();
       pinWindowBtn.setAttribute('aria-pressed', String(alwaysOnTop));
-      pinWindowBtn.title = alwaysOnTop ? '取消置顶' : '钉在最前面';
+      pinWindowBtn.title = t(alwaysOnTop ? 'pin_off' : 'pin_on');
       pinWindowBtn.setAttribute('aria-label', pinWindowBtn.title);
     });
 
     window.api.onAppConfigUpdated(config => {
-      window.appConfig = config;
+      applyPopupAppearance(config);
+      localizePopup(config);
       updateFuriganaButton();
-      if (currentData?.mode === 'sentence') renderSentenceMode(currentData);
+      if (currentResultData) renderResults(currentResultData);
     });
 
     window.api.getAppConfig().then(config => {
-      window.appConfig = config;
-      updateFuriganaButton();
+      applyPopupAppearance(config);
       const alwaysOnTop = config.popupAlwaysOnTop !== false;
       pinWindowBtn.setAttribute('aria-pressed', String(alwaysOnTop));
-      pinWindowBtn.title = alwaysOnTop ? '取消置顶' : '钉在最前面';
+      localizePopup(config);
+      updateFuriganaButton();
       pinWindowBtn.setAttribute('aria-label', pinWindowBtn.title);
     });
 
-    window.api.onLookupResult((data) => {
-      currentData = data;
+    window.api.onLookupResult(data => {
+      resetQuery();
       originalText.textContent = data.originalText;
-      if (data.mode === 'word') {
-        renderWordMode(data);
-      } else {
-        renderSentenceMode(data);
-      }
+      displayLookup(data);
     });
-
-    window.api.onLLMResult((analysis) => {
-      if (currentData) {
-        currentData.llmAnalysis = analysis;
-        currentData.loading = false;
-        renderSentenceMode(currentData);
-      }
-    });
-
-    window.api.onLLMTranslation(({ text, translation }) => {
-      if (!currentData || currentData.originalText !== text) return;
-      currentData.llmAnalysis = { translation };
-      renderSentenceMode(currentData);
-    });
-
-    // 词性格式化
-    function formatPos(pos) {
-      if (!pos) return '';
-      if (pos === '名詞' || pos === '名詞・普通名詞') return '名';
-      if (pos === '動詞' || pos === '動詞・一般') return '动';
-      if (pos === '形容詞' || pos === '形容詞・一般') return 'い形';
-      if (pos === '形容動詞' || pos === 'ナ形容詞') return 'な形';
-      if (pos === '副詞') return '副';
-      if (pos === '接続詞') return '接';
-      if (pos === '感動詞') return '感';
-      if (pos === '助詞') return '助';
-      if (pos === '代名詞') return '代';
-      if (pos.includes('五段') || pos.startsWith('v5')) return '动1';
-      if (pos.includes('一段') || pos === 'v1') return '动2';
-      if (pos.includes('サ変') || pos === 'vs' || pos === 'vs-i') return '动3';
-      if (pos.includes('カ変') || pos === 'vk') return '动3';
-      if (pos.includes('い形') || pos === 'adj-i') return 'い形';
-      if (pos.includes('な形') || pos === 'adj-na') return 'な形';
-      if (pos === '名词' || pos === 'n') return '名';
-      if (pos === '副词' || pos === 'adv') return '副';
-      if (pos === '接续词' || pos === 'conj') return '接';
-      if (pos === '感叹词' || pos === 'int') return '感';
-      if (pos === '助词' || pos === 'prt') return '助';
-      if (pos === '代词' || pos === 'pn') return '代';
-      if (pos.includes('动词') || pos.startsWith('v')) return '动';
-      return pos;
-    }
-
-    // 词性 → CSS class 映射
-    function posClass(pos) {
-      if (!pos) return 'token-other';
-      if (pos === '名詞') return 'token-noun';
-      if (pos === '動詞') return 'token-verb';
-      if (pos === '形容詞' || pos === '形容動詞') return 'token-adj';
-      if (pos === '副詞') return 'token-adv';
-      if (pos === '助詞') return 'token-particle';
-      if (pos === '助動詞') return 'token-aux';
-      return 'token-other';
-    }
-
-    // 渲染分词行
-    function renderTokenRow(tokens) {
-      if (!tokens || tokens.length === 0) return '';
-      const spans = tokens
-        .filter(t => t.surface_form && t.surface_form.trim())
-        .map(t => `<span class="token ${posClass(t.pos)}" title="${t.pos || ''}">${renderFurigana(t.surface_form, t.reading)}</span>`)
-        .join('');
-      return `<div class="token-row">${spans}</div>`;
-    }
-
-    function renderFurigana(surface, reading) {
-      if (window.appConfig?.showFurigana === false) return surface;
-      if (!/[\u3400-\u9fff々]/.test(surface) || !reading) return surface;
-
-      const parts = surface.match(/[\u3400-\u9fff々]+|[^\u3400-\u9fff々]+/g) || [];
-      if (parts.length === 1) return `<ruby>${surface}<rt>${reading}</rt></ruby>`;
-
-      let remainingReading = reading;
-      return parts.map((part, index) => {
-        if (!/[\u3400-\u9fff々]/.test(part)) {
-          if (remainingReading.startsWith(part)) remainingReading = remainingReading.slice(part.length);
-          return part;
-        }
-        const nextKana = parts.slice(index + 1).find(next => !/[\u3400-\u9fff々]/.test(next));
-        const readingEnd = nextKana ? remainingReading.indexOf(nextKana) : remainingReading.length;
-        if (readingEnd < 0) return part;
-        const kana = remainingReading.slice(0, readingEnd);
-        remainingReading = remainingReading.slice(readingEnd);
-        return kana ? `<ruby>${part}<rt>${kana}</rt></ruby>` : part;
-      }).join('');
-    }
-
-    // 单词模式
-    function renderWordMode(data) {
-      if (!data.results || data.results.length === 0) {
-        content.innerHTML = '<div class="no-result">词典中暂无此词条</div>';
-        return;
-      }
-      content.innerHTML = data.results.map(item => renderWordEntry(item)).join('');
-    }
-
-    function renderWordEntry(item) {
-      const word = item.kanji || item.surface || '';
-      const jlpt = item.jlpt_level ? `<span class="badge badge-jlpt">N${item.jlpt_level}</span>` : '';
-      const posText = formatPos(item.pos);
-      const pos  = posText ? `<span class="badge badge-pos">[${posText}]</span>` : '';
-      return `<div class="word-entry">
-        <span class="word-text">${word}</span>
-        <span class="word-reading">${item.reading || ''}</span>
-        <span class="word-meaning">${item.meaning || ''}</span>
-        <div class="word-badges">${jlpt}${pos}</div>
-      </div>`;
-    }
-
-    // 句子模式
-    function renderSentenceMode(data) {
-      let html = '';
-
-      // 分词行始终显示（无论 LLM 是否完成）
-      html += renderTokenRow(data.tokens);
-
-      if (data.llmAnalysis) {
-        const a = data.llmAnalysis;
-
-        const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
-          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[char]));
-        const canonicalizeWord = (word) => {
-          const surface = word.surface || word.word || '';
-          const token = (data.tokens || []).find(item => item.surface_form === surface);
-          if (!token || !token.basic_form || token.basic_form === '*') return word;
-          return { ...word, word: token.basic_form, surface, reading: token.reading || word.reading };
-        };
-        const hasSentenceAnalysis = Array.isArray(a.sentences) && a.sentences.length > 0;
-        if (!hasSentenceAnalysis && a.translation) {
-          html += `<div class="ai-translation">${escapeHtml(a.translation)}</div>`;
-        }
-
-        if (hasSentenceAnalysis) {
-          for (const [index, s] of a.sentences.entries()) {
-            html += `<div class="section-title" style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px;">第${index + 1}句</div>`;
-            html += `<div style="font-size:15px;color:var(--text-primary);line-height:1.6;margin-bottom:8px;">${s.original || ''}</div>`;
-            if (s.words && s.words.length > 0) {
-              html += '<div class="section-title">单词</div>';
-              for (const rawWord of s.words) {
-                const w = canonicalizeWord(rawWord);
-                const badge = w.jlpt ? `<span class="badge badge-jlpt vocab-badge">${w.jlpt}</span>` : '';
-                const posText = formatPos(w.pos);
-                const posBadge = posText ? `<span style="color:var(--text-faint);font-size:12px;">[${posText}]</span>` : '';
-                const surface = w.surface && w.surface !== w.word ? `<span style="color:var(--text-faint);font-size:12px;margin-left:6px;">（句中：${escapeHtml(w.surface)}）</span>` : '';
-                const conjugation = (s.conjugation || []).find(item => item.surface === w.surface);
-                const form = conjugation?.form ? `<span style="color:var(--text-faint);font-size:12px;margin-left:6px;">（${escapeHtml(conjugation.form)}）</span>` : '';
-                html += `<div class="vocab-row"><span class="vocab-word">${escapeHtml(w.word)}</span><span class="vocab-reading">${escapeHtml(w.reading)}</span>${surface}${form}${posBadge}<span class="vocab-meaning">${escapeHtml(w.meaning)}</span>${badge}</div>`;
-              }
-            }
-            if (s.grammar && s.grammar.length > 0) {
-              html += '<div class="section-title" style="margin-top:10px;">语法</div>';
-              for (const g of s.grammar) {
-                const badge = g.jlpt ? `<span class="badge badge-jlpt">${g.jlpt}</span>` : '';
-                const examples = (g.examples || []).map(example =>
-                  `<div style="margin-top:3px;">例：${escapeHtml(example.ja)}<br><span style="color:var(--text-muted);">${escapeHtml(example.zh)}</span></div>`
-                ).join('');
-                html += `<div class="grammar-item"><div class="grammar-pattern">${escapeHtml(g.pattern)}${badge}</div>
-                  ${g.meaning ? `<div class="grammar-desc"><b>意思：</b>${escapeHtml(g.meaning)}</div>` : ''}
-                  ${g.connection ? `<div class="grammar-desc"><b>接续：</b>${escapeHtml(g.connection)}</div>` : ''}
-                  <div class="grammar-desc"><b>说明：</b>${escapeHtml(g.explanation)}</div>
-                  ${g.usage ? `<div class="grammar-desc"><b>本句：</b>${escapeHtml(g.usage)}</div>` : ''}${examples}</div>`;
-              }
-            }
-            if (s.conjugation && s.conjugation.length > 0) {
-              const rows = s.conjugation.map(item =>
-                `<div class="conj-row"><span style="color:var(--text-primary);font-weight:500;">${escapeHtml(item.surface)}</span><span style="color:var(--text-faint);font-size:12px;">（${escapeHtml(item.form)}）</span><span style="color:var(--text-muted);font-size:12px;margin-left:8px;">← ${escapeHtml(item.base)}</span></div>`
-              ).join('');
-              html += `<div class="section-title" style="margin-top:10px;">变形</div><div class="conjugation-text">${rows}</div>`;
-            }
-            html += `<div class="ai-translation" style="margin-top:8px;"><b>翻译：</b>${escapeHtml(s.translation)}</div>`;
-          }
-        }
-
-        if (hasSentenceAnalysis) {
-          content.innerHTML = html;
-          return;
-        }
-
-        if (a.conjugation) {
-          const items = Array.isArray(a.conjugation) ? a.conjugation : [];
-          const rows = items.map(item => {
-            if (item.chain) {
-              const chain = item.chain.replace(/\s*>\s*/g, ' → ');
-              const surface = item.surface ? `<span style="color:var(--text-primary);font-weight:500;">${item.surface}</span>` : '';
-              return `<div class="conj-row">${surface}<span class="conj-chain" style="color:var(--text-muted);margin-left:6px;">${chain}</span></div>`;
-            }
-            const surface = item.surface || '';
-            const form = item.form || '';
-            const base = item.base || '';
-            const formTag = form ? `<span style="color:var(--text-faint);font-size:12px;">（${form}）</span>` : '';
-            const baseHint = base ? `<span style="color:var(--text-muted);font-size:12px;margin-left:8px;">← ${base}</span>` : '';
-            return `<div class="conj-row"><span style="color:var(--text-primary);font-weight:500;">${surface}</span>${formTag}${baseHint}</div>`;
-          }).join('');
-          html += `<div class="section-title">变形</div><div class="conjugation-text">${rows}</div>`;
-        }
-
-        if (a.grammar && a.grammar.length > 0) {
-          html += '<div class="section-title">语法</div>';
-          for (const g of a.grammar) {
-            const badge = g.jlpt ? `<span class="badge badge-jlpt">${g.jlpt}</span>` : '';
-            html += `<div class="grammar-item">
-              <div class="grammar-pattern">${g.pattern}${badge}</div>
-              <div class="grammar-desc">${g.explanation}</div>
-            </div>`;
-          }
-        }
-
-        if (a.words && a.words.length > 0) {
-          html += '<div class="section-title">词汇</div>';
-          for (const w of a.words) {
-            const badge = w.jlpt ? `<span class="badge badge-jlpt vocab-badge">${w.jlpt}</span>` : '';
-            const posText = formatPos(w.pos);
-            const posBadge = posText ? `<span style="color:var(--text-faint);font-size:12px;">[${posText}]</span>` : '';
-            html += `<div class="vocab-row">
-              <span class="vocab-word">${w.word}</span>
-              <span class="vocab-reading">${w.reading || ''}</span>
-              ${posBadge}
-              <span class="vocab-meaning">${w.meaning}</span>
-              ${badge}
-            </div>`;
-          }
-        }
-
-        if (data.loading) {
-          html += '<div class="loading"><span class="spinner"></span>AI 分析中...</div>';
-        }
-
-      } else if (data.loading) {
-        html += '<div class="loading"><span class="spinner"></span>AI 分析中...</div>';
-      } else {
-        if (data.results && data.results.length > 0) {
-          html += data.results.map(item => renderWordEntry(item)).join('');
-        } else {
-          html += '<div class="no-result">词典中暂无此词条</div>';
-        }
-      }
-
-      content.innerHTML = html;
-    }
   </script>
 </body>
 </html>

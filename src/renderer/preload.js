@@ -3,12 +3,12 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   // 查词
   lookup: (text) => ipcRenderer.invoke('lookup', text),
+  tokenLookup: (surface, base) => ipcRenderer.invoke('token-lookup', surface, base),
+  dictionaries: (action, id) => ipcRenderer.invoke('dictionaries', action, id),
+  openLookup: (data, settings) => ipcRenderer.send('open-lookup', data, settings),
   closePopup: () => ipcRenderer.invoke('close-popup'),
   onLookupResult: (callback) => {
     ipcRenderer.on('lookup-result', (event, data) => callback(data));
-  },
-  onLLMResult: (callback) => {
-    ipcRenderer.on('llm-result', (event, data) => callback(data));
   },
   onLLMTranslation: (callback) => {
     ipcRenderer.on('llm-translation', (event, data) => callback(data));
@@ -18,7 +18,9 @@ contextBridge.exposeInMainWorld('api', {
   },
 
   // LLM 相关
-  llmAnalyze: (text) => ipcRenderer.invoke('llm-analyze', text),
+  llmAnalyze: (text, requestId) => ipcRenderer.invoke('llm-analyze', text, requestId),
+  cancelAnalysis: () => ipcRenderer.send('cancel-analysis'),
+  testConnection: config => ipcRenderer.invoke('llm-test', config),
   llmGetConfig: () => ipcRenderer.invoke('llm-get-config'),
   llmSaveConfig: (config) => ipcRenderer.invoke('llm-save-config', config),
   llmIsEnabled: () => ipcRenderer.invoke('llm-is-enabled'),
@@ -34,9 +36,13 @@ contextBridge.exposeInMainWorld('api', {
   getAppConfig: () => ipcRenderer.invoke('get-app-config'),
   compactMainWindow: (buttonRect) => ipcRenderer.invoke('compact-main-window', buttonRect),
   moveCompactWindow: (position) => ipcRenderer.send('move-compact-window', position),
+  snapCompactWindow: () => ipcRenderer.send('snap-compact-window'),
   restoreMainWindow: () => ipcRenderer.invoke('restore-main-window'),
+  onOpenSettings: (callback) => {
+    ipcRenderer.on('open-settings', () => callback());
+  },
   onCompactWindowEnter: (callback) => {
-    ipcRenderer.on('compact-window-enter', () => callback());
+    ipcRenderer.on('compact-window-enter', (_, lang) => callback(lang));
   },
   onCompactWindowReady: (callback) => {
     ipcRenderer.on('compact-window-ready', () => callback());

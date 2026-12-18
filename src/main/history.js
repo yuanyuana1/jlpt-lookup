@@ -11,13 +11,24 @@ const MAX_HISTORY = 100;
 
 let history = [];
 
+function classify(text, mode) {
+  if (mode === 'article') return mode;
+  const content = text.trim();
+  if (/\n|[。！？!?]+[」』）”]*\s*[^。！？!?」』）”\s]/u.test(content)) return 'article';
+  if (mode === 'sentence' || /[。！？!?]/u.test(content)) return 'sentence';
+  return 'word';
+}
+
 /**
  * 加载历史
  */
 function loadHistory() {
   if (fs.existsSync(HISTORY_PATH)) {
     try {
-      history = JSON.parse(fs.readFileSync(HISTORY_PATH, 'utf-8'));
+      const rows = JSON.parse(fs.readFileSync(HISTORY_PATH, 'utf-8'));
+      history = rows.filter(row => typeof row?.text === 'string').map(row => ({
+        ...row, mode: classify(row.text, row.mode)
+      }));
       console.log(`History loaded: ${history.length} items`);
     } catch (e) {
       history = [];
@@ -29,13 +40,18 @@ function loadHistory() {
 /**
  * 保存历史
  */
-function saveHistory() {
+function saveHistory(next) {
   try {
     const dir = path.dirname(HISTORY_PATH);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(HISTORY_PATH, JSON.stringify(history), 'utf-8');
+    const staged = `${HISTORY_PATH}.new`;
+    fs.writeFileSync(staged, JSON.stringify(next), 'utf-8');
+    fs.renameSync(staged, HISTORY_PATH);
+    history = next;
+    return { success: true };
   } catch (e) {
     console.error('Failed to save history:', e.message);
+    return { success: false, message: 'save_failed' };
   }
 }
 
@@ -50,26 +66,14 @@ function getHistory() {
  * 添加历史记录
  */
 function addHistory(text, mode) {
-  // 如果已存在相同文本，先删除旧的
-  const existingIndex = history.findIndex(h => h.text === text);
-  if (existingIndex !== -1) {
-    history.splice(existingIndex, 1);
-  }
-
-  // 添加到最前面
-  history.unshift({
-    id: Date.now(),
-    text: text,
-    mode: mode, // 'word' or 'sentence'
+  if (typeof text !== 'string' || !text.trim()) return { success: false };
+  const entry = {
+    id: Math.max(Date.now(), (Number(history[0]?.id) || 0) + 1),
+    text,
+    mode: classify(text, mode),
     createdAt: new Date().toISOString()
-  });
-
-  // 超出上限时删除最旧的
-  if (history.length > MAX_HISTORY) {
-    history = history.slice(0, MAX_HISTORY);
-  }
-
-  saveHistory();
+  };
+  return saveHistory([entry, ...history.filter(h => h.text !== text)].slice(0, MAX_HISTORY));
 }
 
 /**
@@ -78,9 +82,7 @@ function addHistory(text, mode) {
 function removeHistory(id) {
   const index = history.findIndex(h => h.id === id);
   if (index !== -1) {
-    history.splice(index, 1);
-    saveHistory();
-    return { success: true };
+    return saveHistory(history.filter(h => h.id !== id));
   }
   return { success: false };
 }
@@ -89,9 +91,7 @@ function removeHistory(id) {
  * 清空历史
  */
 function clearHistory() {
-  history = [];
-  saveHistory();
-  return { success: true };
+  return saveHistory([]);
 }
 
 module.exports = {

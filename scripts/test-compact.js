@@ -7,6 +7,7 @@ const { EventEmitter } = require('node:events');
 const listeners = new Map();
 const moves = [];
 let restores = 0;
+let snaps = 0;
 const classes = new Set();
 let enterCompactWindow;
 const bubble = {
@@ -17,6 +18,7 @@ const html = fs.readFileSync(path.join(__dirname, '../src/renderer/compact.html'
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 vm.runInNewContext(script, {
   document: {
+    documentElement: {},
     getElementById: () => bubble,
     body: {
       classList: {
@@ -33,6 +35,7 @@ vm.runInNewContext(script, {
       onCompactWindowReady: () => {},
       onCompactWindowLeave: () => {},
       moveCompactWindow: position => moves.push(position),
+      snapCompactWindow: () => snaps++,
       restoreMainWindow: () => restores++
     }
   }
@@ -48,6 +51,7 @@ assert.equal(moves.length, 0);
 emit('pointerup');
 emit('click');
 assert.equal(restores, 1);
+assert.equal(snaps, 0);
 
 emit('pointerdown');
 emit('pointermove', { screenX: 150, screenY: 240 });
@@ -56,7 +60,10 @@ assert.equal(moves.at(-1).y, 220);
 emit('pointermove', { screenX: 160, screenY: 245 });
 assert.equal(moves.at(-1).x, 140);
 assert.equal(moves.at(-1).y, 225);
+assert.equal(snaps, 0);
 emit('pointerup');
+emit('lostpointercapture');
+assert.equal(snaps, 1);
 emit('click');
 assert.equal(restores, 1);
 
@@ -67,6 +74,7 @@ assert.equal(restores, 2);
 
 emit('pointerdown');
 emit('pointercancel');
+assert.equal(snaps, 1);
 emit('click');
 assert.equal(restores, 2);
 emit('click', { detail: 0 });
@@ -74,7 +82,8 @@ assert.equal(restores, 3);
 
 classes.add('leaving');
 classes.add('interactive');
-enterCompactWindow();
+enterCompactWindow('en');
+assert.match(bubble.title, /right-click/);
 assert.equal(classes.has('leaving'), false);
 assert.equal(classes.has('interactive'), false);
 assert.equal(classes.has('entering'), true);
@@ -111,7 +120,8 @@ async function testWindowReuse() {
     constructor() {
       super();
       created++;
-      this.webContents = { send: () => {} };
+      this.webContents = new EventEmitter();
+      this.webContents.send = () => {};
       this.bounds = { width: 72, height: 72, x: 0, y: 0 };
     }
     isDestroyed() { return false; }
@@ -123,10 +133,30 @@ async function testWindowReuse() {
     getBounds() { return this.bounds; }
     showInactive() { this.visible = true; }
     hide() { this.visible = false; }
+    static fromWebContents(sender) { return sender === prepared.webContents ? prepared : null; }
   }
+  const primary = { id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1080 } };
+  const secondary = { id: 2, workArea: { x: -1280, y: -120, width: 1280, height: 960 } };
+  const displays = [primary, secondary];
+  const screen = Object.assign(new EventEmitter(), {
+    getDisplayNearestPoint: point => point.x < 0 && displays.length > 1 ? secondary : primary,
+    getAllDisplays: () => displays
+  });
+  let snap, menu, opened, saved;
+  let lookups = 0;
+  let exits = 0;
+  const appConfig = { lang: 'ja' };
   const context = vm.createContext({
+    screen,
+    appConfig,
+    saveAppConfig: update => { saved = Object.assign(appConfig, update).compactPosition; },
+    ipcMain: { on: (_, callback) => { snap = callback; } },
+    Menu: { buildFromTemplate: items => ({ popup: () => { menu = items; } }) },
+    handleLookup: () => lookups++,
+    app: { exit: () => exits++ },
     BrowserWindow: CompactWindow,
     mainWindow: {
+      webContents: { send: name => { opened = name; } },
       isDestroyed: () => false,
       getBounds: () => bounds,
       getContentBounds: () => ({ ...bounds, y: bounds.y + 50 }),
@@ -146,17 +176,19 @@ async function testWindowReuse() {
     animateWindowOpacity: (target, from, to, done) => animations.push(done),
     path,
     __dirname: path.join(__dirname, '../src/main'),
-    console,
-    screen: { getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) }
+    console
   });
   const lifecycle = main.slice(main.indexOf('function preloadCompactWindow()'), main.indexOf('// 弹窗管理'));
   vm.runInContext(lifecycle, context);
+  vm.runInContext(main.match(/ipcMain\.on\('snap-compact-window',[\s\S]*?\n\}\);/)[0], context);
   const prepared = await context.preloadCompactWindow();
+  const event = { sender: prepared.webContents };
   const rect = { x: 430, y: 10, width: 24, height: 24 };
   assert.equal(await context.compactMainWindow(rect), true);
   assert.equal(created, 1);
   assert.equal(loads, 1);
   assert.equal(prepared.visible, true);
+  assert.deepEqual([prepared.bounds.x, prepared.bounds.y], [506, 136]);
   animations.shift()();
   assert.equal(hidden, true);
 
@@ -172,6 +204,40 @@ async function testWindowReuse() {
   assert.equal(created, 1, 'Repeated collapse must reuse the preloaded window');
   assert.equal(loads, 1, 'Repeated collapse must not reload the page');
   animations.shift()();
+  prepared.setPosition(-1100, -140);
+  snap({ sender: {} });
+  assert.equal(saved, undefined);
+  snap(event);
+  assert.deepEqual([prepared.bounds.x, prepared.bounds.y], [-1280, -120]);
+  prepared.setPosition(-220, 790);
+  snap(event);
+  assert.deepEqual([prepared.bounds.x, prepared.bounds.y], [-72, 768]);
+  assert.deepEqual({ ...saved }, { displayId: 2, edge: 'right', offsetY: 888 });
+  prepared.webContents.emit('context-menu');
+  assert.equal(menu[1].label, '設定');
+  menu[0].click();
+  assert.equal(lookups, 1);
+  menu[1].click();
+  assert.equal(opened, 'open-settings');
+  assert.equal(hidden, false);
+  animations.shift()();
+  assert.equal(bounds.x, -520);
+  assert.equal(bounds.y, 160);
+  prepared.setPosition(0, 0);
+  await context.compactMainWindow(rect);
+  animations.shift()();
+  assert.deepEqual([prepared.bounds.x, prepared.bounds.y], [-72, 768]);
+  secondary.workArea.height = 800;
+  screen.emit('display-metrics-changed');
+  assert.equal(prepared.bounds.y, 608);
+  displays.pop();
+  screen.emit('display-removed');
+  assert.equal(prepared.bounds.x, 0);
+  appConfig.lang = 'en';
+  prepared.webContents.emit('context-menu');
+  assert.equal(menu[3].label, 'Quit');
+  menu[3].click();
+  assert.equal(exits, 1);
   context.restoreMainWindow();
   animations.shift()();
 
@@ -183,7 +249,7 @@ async function testWindowReuse() {
 }
 
 testWindowReuse().then(() => {
-  console.log('Compact drag, click, IPC and preloaded-window reuse checks passed.');
+  console.log('Compact drag, click, IPC, docking, display changes, menu and preload checks passed.');
 }).catch(error => {
   console.error(error);
   process.exitCode = 1;

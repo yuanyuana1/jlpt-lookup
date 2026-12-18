@@ -9,6 +9,8 @@ commercial license for JLPT Lookup.
 | Electron | 42.0.0 | MIT | https://github.com/electron/electron |
 | kuromoji.js | 0.1.2 | Apache-2.0 | https://github.com/takuyaa/kuromoji.js |
 | sql.js | 1.14.1 | MIT | https://github.com/sql-js/sql.js |
+| csv-parse | 6.2.1 | MIT | https://github.com/adaltas/node-csv |
+| yauzl | 3.4.0 | MIT | https://github.com/thejoshwolfe/yauzl |
 | electron-updater | 6.8.3 | MIT | https://github.com/electron-userland/electron-builder |
 | OpenAI Node SDK | 6.37.0 | Apache-2.0 | https://github.com/openai/openai-node |
 

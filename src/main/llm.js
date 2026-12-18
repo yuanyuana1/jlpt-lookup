@@ -10,6 +10,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const { createHash } = require('crypto');
+const { setTimeout: sleep } = require('timers/promises');
 const { getUserDataPath } = require('./paths');
 
 // 配置文件路径
@@ -115,21 +117,35 @@ function saveCache() {
 /**
  * 获取缓存
  */
-function getFromCache(text) {
-  return llmCache.get(text) || null;
+function cacheKey(text, options, prompt) {
+  const { provider, providers } = config;
+  const p = providers[provider] || {};
+  return createHash('sha256').update(JSON.stringify([
+    provider, p.baseUrl, p.azureApiVersion, p.model, getModel(config), p.thinking,
+    options.mode === 'quick' ? 'quick' : 'deep', options.target || 'zh',
+    prompt, text
+  ])).digest('hex');
+}
+
+function getFromCache(text, options = {}) {
+  if (options.cache === false || options.signal?.aborted) return null;
+  if (!config) loadConfig();
+  if (!Object.hasOwn(PROVIDER_DEFAULTS, config.provider)) return null;
+  const result = llmCache.get(cacheKey(text, options, buildSystemPrompt(text, options)));
+  return validateResult(result, options);
 }
 
 /**
  * 添加到缓存
  */
-function addToCache(text, result) {
+function addToCache(key, result) {
   // 超出上限时删除最旧的条目
   if (llmCache.size >= MAX_CACHE_SIZE) {
     const firstKey = llmCache.keys().next().value;
     llmCache.delete(firstKey);
   }
   
-  llmCache.set(text, result);
+  llmCache.set(key, result);
   
   // 异步保存，不阻塞主流程
   setImmediate(saveCache);
@@ -204,11 +220,14 @@ function getConfig() {
 }
 
 /**
- * 获取当前活跃提供商的配置
+ * Azure 使用部署名，其他提供商使用模型名。
  */
-function getActiveProviderConfig() {
-  if (!config) loadConfig();
-  return config.providers[config.provider] || {};
+function getModel({ provider, providers }) {
+  const p = providers[provider] || {};
+  const defaults = PROVIDER_DEFAULTS[provider];
+  return provider === 'azure'
+    ? p.azureDeployment || p.model || defaults.deployment
+    : p.model || defaults.model;
 }
 
 /**
@@ -219,26 +238,22 @@ function isLLMEnabled() {
   if (!config.enabled) return false;
   const p = config.providers[config.provider] || {};
   if (config.provider === 'ollama') return true;
-  return !!p.apiKey;
+  return !!p.apiKey?.trim();
 }
 
 /**
- * 获取或创建 OpenAI client
+ * 连接测试使用独立客户端，不替换正式请求的客户端。
  */
-function getClient() {
-  if (openaiClient) return openaiClient;
-  
-  if (!config) loadConfig();
-  
+function createClient({ provider, providers }) {
   const OpenAI = require('openai');
   const { AzureOpenAI } = require('openai');
-  const p = getActiveProviderConfig();
+  const p = providers[provider] || {};
   
-  if (config.provider === 'azure') {
+  if (provider === 'azure') {
     const endpoint = p.baseUrl || PROVIDER_DEFAULTS.azure.baseUrl;
     const apiVersion = p.azureApiVersion || PROVIDER_DEFAULTS.azure.apiVersion;
     
-    openaiClient = new AzureOpenAI({
+    return new AzureOpenAI({
       endpoint: endpoint,
       apiKey: p.apiKey,
       apiVersion: apiVersion,
@@ -246,27 +261,32 @@ function getClient() {
       maxRetries: 0
     });
   } else {
-    const defaults = PROVIDER_DEFAULTS[config.provider] || PROVIDER_DEFAULTS.deepseek;
+    const defaults = PROVIDER_DEFAULTS[provider];
     const baseURL = p.baseUrl || defaults.baseUrl;
     const apiKey = p.apiKey || 'ollama';
 
-    openaiClient = new OpenAI({
+    return new OpenAI({
       baseURL: baseURL,
       apiKey: apiKey,
       timeout: 30000,
       maxRetries: 0
     });
   }
-
-  return openaiClient;
 }
 
 /**
  * 构建日语分析的 system prompt（根据文本长度动态调整）
  */
-function buildSystemPrompt(text) {
-  return getCustomPrompt(text.length <= 10 ? 'short' : 'long')
-    || getDefaultPrompt(text.length <= 10 ? 'short' : 'long');
+function buildSystemPrompt(text, options) {
+  const target = options.target === 'ja' ? '通俗易懂的日语（やさしい日本語）'
+    : options.target === 'en' ? '英语' : '中文';
+  const format = '保留原文所有段落、空行、换行（JSON 中用 \\n 表示）和说话人标记。';
+  if (options.mode === 'quick') {
+    return `只将用户提供的日语文本翻译为${target}，不要解释或分析。${format}只返回 JSON：{"translation":"译文"}。`;
+  }
+  const type = text.length <= 10 && !/[。！？!?\n].*\S/s.test(text.trim()) ? 'short' : 'long';
+  const prompt = getCustomPrompt(type) || getDefaultPrompt(type);
+  return `${prompt}\n以下语言要求优先于上述模板：全文及每句 translation、释义、解释和例句译文均使用${target}，原文和 JSON 键名不变。${format}`;
 }
 
 /**
@@ -384,114 +404,151 @@ function resetPrompt(type) {
   return saveCustomPrompt(type, null);
 }
 
-/**
- * 调用 LLM API 分析日语文本
- */
-async function analyzeSentence(text, onTranslation) {
-  if (!isLLMEnabled()) {
-    return null;
-  }
+function classifyError(err) {
+  const status = Number(err.status || err.statusCode);
+  const detail = [err.constructor?.name, err.name, err.code, err.type, err.error?.code,
+    err.cause?.code, err.message].join(' ');
+  if ([408, 504].includes(status) || /timeout|timed? ?out/i.test(detail)) return 'TIMEOUT';
+  if (/AbortError|APIUserAbortError/i.test(detail)) return 'CANCELLED';
+  if (status === 402 || /insufficient.quota|exceeded.*quota|quota.exceeded|billing|insufficient.balance|余额不足/i.test(detail)) return 'QUOTA';
+  if ([401, 403].includes(status) || /invalid.api.key|authentication/i.test(detail)) return 'AUTH';
+  if (status === 429 || /rate.limit/i.test(detail)) return 'RATE_LIMIT';
+  if (status === 404 || /model.not.found|deploymentnotfound|invalid.model|model.*does not exist/i.test(detail)) return 'MODEL';
+  if (/context.length|maximum context|too many tokens/i.test(detail)) return 'TRUNCATED';
+  if (err instanceof SyntaxError) return 'PARSE';
+  if (status >= 500 || /connection|network|fetch failed|ECONN|ENOTFOUND|EAI_AGAIN|socket|terminated/i.test(detail)) return 'NETWORK';
+  return 'UNKNOWN';
+}
 
-  // 检查缓存
-  const cached = getFromCache(text);
-  if (cached) {
-    console.log(`LLM cache hit: "${text.substring(0, 20)}..."`);
-    if (cached.translation && onTranslation) onTranslation(cached.translation);
-    return cached;
-  }
-
-  const defaults = PROVIDER_DEFAULTS[config.provider] || PROVIDER_DEFAULTS.deepseek;
-  const p = getActiveProviderConfig();
-  
-  // Azure 使用 deployment name，其他使用 model
-  let model;
-  if (config.provider === 'azure') {
-    model = p.azureDeployment || p.model || defaults.deployment || defaults.model;
-  } else {
-    model = p.model || defaults.model;
-  }
-
+async function testConnection(candidate) {
+  const provider = candidate?.provider;
+  if (!Object.hasOwn(PROVIDER_DEFAULTS, provider)) return { error: 'MODEL' };
+  const p = candidate.providers?.[provider];
+  if (!p || (provider !== 'ollama' && !p.apiKey?.trim())) return { error: 'AUTH' };
   try {
-    const client = getClient();
-    
-    let lastError = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        const stream = await client.chat.completions.create({
-          model: model,
-          messages: [
-            { role: 'system', content: buildSystemPrompt(text) },
-            { role: 'user', content: text }
-          ],
-          temperature: 0.2,
-          max_tokens: text.length <= 10 ? 1000 : 4000,
-          stream: true,
-          // DeepSeek thinking 模式控制
-          ...(config.provider === 'deepseek' ? {
-            thinking: { type: p.thinking ? 'enabled' : 'disabled' }
-          } : {})
-        });
-
-        let responseText = '';
-        let translationSent = false;
-        let finishReason = null;
-        for await (const chunk of stream) {
-          responseText += chunk.choices[0]?.delta?.content || '';
-          if (chunk.choices[0]?.finish_reason) {
-            finishReason = chunk.choices[0].finish_reason;
-          }
-          if (!translationSent && onTranslation && responseText.includes('"translation"')) {
-            const translation = extractTranslation(responseText);
-            if (translation) {
-              translationSent = true;
-              onTranslation(translation);
-            }
-          }
-        }
-
-        // 检查是否因 token 不足被截断
-        if (finishReason === 'length') {
-          console.warn(`LLM response truncated (finish_reason=length), text: "${text.substring(0, 30)}"`);
-        }
-
-        const result = parseResponse(responseText);
-        
-        // 成功则存入缓存
-        if (result) {
-          addToCache(text, result);
-        }
-        
-        return result;
-      } catch (err) {
-        lastError = err;
-        const status = err.status || err.statusCode;
-        
-        if (status === 500 || status === 503 || status === 429) {
-          console.log(`API busy, ${attempt < 2 ? 'retrying...' : 'giving up'} (${status})`);
-          if (attempt < 2) {
-            await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
-            continue;
-          }
-        }
-        break;
-      }
-    }
-    
-    const errMsg = lastError?.message || '未知错误';
-    const status = lastError?.status || lastError?.statusCode || '';
-    console.error(`LLM API failed (${config.provider}): ${status} ${errMsg}`);
-    return null;
+    const response = await createClient(candidate).chat.completions.create({
+      model: getModel(candidate),
+      messages: [{ role: 'user', content: 'Reply only with OK.' }],
+      max_tokens: 16,
+      ...(provider === 'deepseek' ? { thinking: { type: 'disabled' } } : {})
+    });
+    return response?.choices?.[0]?.message?.content?.trim()
+      ? { success: true } : { error: 'PARSE' };
   } catch (err) {
-    console.error(`LLM API failed (${config.provider}):`, err.message);
-    return null;
+    return { error: classifyError(err) };
   }
 }
 
-function extractTranslation(responseText) {
-  const match = responseText.match(/"translation"\s*:\s*"((?:\\.|[^"\\])*)"/);
+async function startStream(client, request, signal) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await client.chat.completions.create(request, { signal });
+    } catch (err) {
+      if (attempt >= 2 || ![500, 503].includes(err.status) || signal.aborted) throw err;
+      await sleep(2000 * (attempt + 1), undefined, { signal });
+    }
+  }
+}
+
+async function analyzeSentence(text, onTranslation, options = {}) {
+  if (options.signal?.aborted) return { error: 'CANCELLED' };
+  if (!config) loadConfig();
+  if (!config.enabled) return { error: 'DISABLED' };
+  const { provider, providers } = config;
+  if (!Object.hasOwn(PROVIDER_DEFAULTS, provider)) return { error: 'MODEL' };
+  if (!isLLMEnabled()) return { error: 'AUTH' };
+
+  // 请求开始时固定缓存键，避免流式响应期间切换模型导致错存。
+  const prompt = buildSystemPrompt(text, options);
+  const key = options.cache === false ? null : cacheKey(text, options, prompt);
+  const cached = key && validateResult(llmCache.get(key), options);
+  if (cached) {
+    onTranslation?.(cached.translation);
+    return cached;
+  }
+
+  const timeout = AbortSignal.timeout(120000);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  try {
+    openaiClient ||= createClient(config);
+    const stream = await startStream(openaiClient, {
+      model: getModel(config),
+      messages: [
+        { role: 'system', content: prompt },
+        { role: 'user', content: text }
+      ],
+      temperature: 0.2,
+      max_tokens: text.length <= 10 ? 1000 : 4000,
+      stream: true,
+      ...(provider === 'deepseek' ? {
+        thinking: { type: options.mode !== 'quick' && providers[provider]?.thinking ? 'enabled' : 'disabled' }
+      } : {})
+    }, signal);
+
+    let responseText = '';
+    let translation = null;
+    let finishReason = null;
+    for await (const chunk of stream) {
+      signal.throwIfAborted();
+      const choice = chunk.choices?.[0];
+      responseText += choice?.delta?.content || '';
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
+      if (!translation && onTranslation) {
+        translation = extractTranslation(responseText, text);
+        if (translation) onTranslation(translation);
+      }
+    }
+    // SDK 遇到取消可能正常结束迭代，而不是抛出异常。
+    signal.throwIfAborted();
+    const result = parseResponse(responseText);
+    if (!responseText.trim()) return { error: finishReason === 'length' ? 'TRUNCATED' : 'PARSE' };
+    if (!finishReason || finishReason === 'length' || result?._partial) {
+      return failure('TRUNCATED', responseText, text);
+    }
+    const validated = validateResult(result, options);
+    if (finishReason !== 'stop' || !validated) return failure('PARSE', responseText, text);
+    validated.translation = preserveBreaks(validated.translation, text);
+    if (validated.translation !== translation) onTranslation?.(validated.translation);
+    signal.throwIfAborted();
+    if (key) addToCache(key, validated);
+    return validated;
+  } catch (err) {
+    return { error: options.signal?.aborted ? 'CANCELLED' : timeout.aborted ? 'TIMEOUT' : classifyError(err) };
+  }
+}
+
+function failure(error, responseText, text) {
+  const translation = extractTranslation(responseText, text);
+  return translation ? { error, translation } : { error };
+}
+
+function validateResult(result, options) {
+  if (result?.error || result?._partial || typeof result?.translation !== 'string' || !result.translation.trim()) return null;
+  if (options.mode === 'quick') return { translation: result.translation };
+  const fields = ['words', 'grammar', 'conjugation'];
+  const hasAnalysis = item => fields.every(field => Array.isArray(item?.[field]) &&
+    item[field].every(entry => entry && typeof entry === 'object' && !Array.isArray(entry)));
+  if (result.sentences !== undefined) {
+    if (!Array.isArray(result.sentences) || !result.sentences.length ||
+        !result.sentences.every(item => hasAnalysis(item) && typeof item.original === 'string' &&
+          typeof item.translation === 'string')) return null;
+  } else if (!hasAnalysis(result)) return null;
+  return result;
+}
+
+// 模型可能压缩空行；仅在非空行一一对应时还原原文分段。
+function preserveBreaks(translation, text) {
+  const lines = translation.split(/\r?\n/).filter(line => line.trim());
+  if (lines.length !== text.split(/\r?\n/).filter(line => line.trim()).length) return translation;
+  let index = 0;
+  return text.replace(/[^\r\n]+/g, line => line.trim() ? lines[index++] : line);
+}
+
+function extractTranslation(responseText, text) {
+  const match = responseText.match(/^[^{]*\{\s*"translation"\s*:\s*"((?:\\.|[^"\\])*)"/);
   if (!match) return null;
   try {
-    return JSON.parse(`"${match[1]}"`);
+    return preserveBreaks(JSON.parse(`"${match[1]}"`), text);
   } catch {
     return null;
   }
@@ -521,17 +578,7 @@ function parseResponse(responseText) {
 
   try {
     return JSON.parse(jsonStr);
-  } catch (e) {
-    console.error('JSON parse failed:', e.message);
-    console.error('Raw response:', responseText.substring(0, 500));
-
-    // 降级：JSON 被截断时，尝试只提取 translation 字段
-    const translationMatch = responseText.match(/"translation"\s*:\s*"((?:[^"\\]|\\.)*)"/);
-    if (translationMatch) {
-      console.log('Partial parse: extracted translation only');
-      return { translation: translationMatch[1], _partial: true };
-    }
-
+  } catch {
     return null;
   }
 }
@@ -542,6 +589,7 @@ module.exports = {
   getConfig,
   isLLMEnabled,
   analyzeSentence,
+  testConnection,
   clearCache,
   getFromCache,
   getDefaultPrompt,

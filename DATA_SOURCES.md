@@ -1,5 +1,24 @@
 # Dictionary Data Sources and Attribution
 
+## Bundled Chinese Wiktionary (Japanese entries)
+
+Japanese entries by [Chinese Wiktionary contributors](https://zh.wiktionary.org/),
+extracted by Wiktextract via [Kaikki](https://kaikki.org/zhwiktionary/日語/index.html)
+on 2026-12-13 from the 2026-12-01 dump. The separately bundled
+`data/wiktionary-ja-zh.db` filters Japanese senses, derives readings from ruby,
+and keeps selected fields and bilingual usage examples without cited quotations.
+This adapted database is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/),
+independently of the application's commercial licence.
+For individual contributors, see the history of the corresponding headword
+on Chinese Wiktionary. Third-party quotations may have separate rights.
+Locally imported dictionaries retain their own licensing terms.
+
+To refresh the packaged snapshot, download the Japanese-only
+[compressed JSONL](https://kaikki.org/zhwiktionary/%E6%97%A5%E8%AA%9E/kaikki.org-dictionary-%E6%97%A5%E8%AA%9E.jsonl.gz),
+run `node scripts/build-wiktionary.js <snapshot.jsonl.gz>` with Node 24,
+update the dates here, and include the generated database in the release.
+Neither the build nor application startup requires a network download.
+
 ## JMdict / EDRDG data
 
 This application incorporates data derived from JMdict, the Japanese-

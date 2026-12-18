@@ -40,6 +40,10 @@
     body.interactive #bubble {
       pointer-events: auto;
     }
+    body.interactive:not(.leaving) #bubble:not(:hover):not(:active):not(:has(:focus-visible)) {
+      opacity: 0.5;
+      transition: opacity 320ms ease 1.5s;
+    }
     body.leaving #bubble {
       opacity: 0;
       pointer-events: none;
@@ -64,10 +68,18 @@
 </head>
 <body>
   <div id="bubble" title="拖动图标移动，单击展开">
-    <button id="restoreButton" type="button" title="展开 JLPT Lookup" aria-label="展开 JLPT Lookup">あ</button>
+    <button id="restoreButton" type="button" aria-label="展开 JLPT Lookup">あ</button>
   </div>
   <script>
-    window.api.onCompactWindowEnter(() => {
+    window.api.onCompactWindowEnter(lang => {
+      const [hint, restore] = lang === 'ja'
+        ? ['ドラッグで移動、クリックで展開、右クリックでメニューを表示', 'JLPT Lookup を開く']
+        : lang === 'en'
+          ? ['Drag to move, click to expand, right-click for menu', 'Open JLPT Lookup']
+          : ['拖动移动，单击展开，右键打开菜单', '展开 JLPT Lookup'];
+      document.documentElement.lang = lang || 'zh';
+      bubble.title = hint;
+      document.getElementById('restoreButton').ariaLabel = restore;
       document.body.classList.remove('leaving', 'interactive');
       document.body.classList.add('entering');
       drag = null;
@@ -106,6 +118,7 @@
 
     function finishDrag(event) {
       if (!drag || event.pointerId !== drag.pointerId) return;
+      if (suppressClick && event.type === 'pointerup') window.api.snapCompactWindow();
       if (event.type === 'pointercancel') suppressClick = true;
       drag = null;
     }

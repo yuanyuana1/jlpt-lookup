@@ -17,7 +17,14 @@ let favorites = [];
 function loadFavorites() {
   if (fs.existsSync(FAVORITES_PATH)) {
     try {
-      favorites = JSON.parse(fs.readFileSync(FAVORITES_PATH, 'utf-8'));
+      const rows = JSON.parse(fs.readFileSync(FAVORITES_PATH, 'utf-8'));
+      favorites = rows.filter(row => typeof row?.word === 'string').map(row => ({
+        ...row,
+        type: ['sentence', 'article'].includes(row.type) ? row.type : 'word',
+        sentence: row.sentence || '',
+        note: row.note || '',
+        mastered: row.mastered === true
+      }));
       console.log(`Favorites loaded: ${favorites.length} items`);
     } catch (e) {
       favorites = [];
@@ -29,13 +36,18 @@ function loadFavorites() {
 /**
  * 保存收藏
  */
-function saveFavorites() {
+function saveFavorites(next) {
   try {
     const dir = path.dirname(FAVORITES_PATH);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(FAVORITES_PATH, JSON.stringify(favorites, null, 2), 'utf-8');
+    const staged = `${FAVORITES_PATH}.new`;
+    fs.writeFileSync(staged, JSON.stringify(next, null, 2), 'utf-8');
+    fs.renameSync(staged, FAVORITES_PATH);
+    favorites = next;
+    return { success: true };
   } catch (e) {
     console.error('Failed to save favorites:', e.message);
+    return { success: false, message: 'save_failed' };
   }
 }
 
@@ -48,18 +60,28 @@ function getFavorites() {
 
 /**
  * 添加收藏
- * @param {Object} item - { word, reading, meaning, jlpt_level, pos, note }
+ * @param {Object} item - { word, reading, meaning, jlpt_level, pos, sentence, note, type }
  */
 function addFavorite(item) {
-  // 检查是否已存在（按 word 去重）
+  if (typeof item?.word !== 'string' || !item.word.trim()) {
+    return { success: false, message: 'invalid_word' };
+  }
   const exists = favorites.find(f => f.word === item.word);
   if (exists) {
+    // 给旧收藏补充首次遇到的原句，保留备注和复习进度。
+    if ((!exists.sentence || exists.sentence === exists.word) &&
+        item.sentence && item.sentence !== item.word && exists.type === 'word') {
+      return replaceFavorite(exists, { sentence: item.sentence });
+    }
     return { success: false, message: 'already_exists' };
   }
 
   const newItem = {
-    id: Date.now(),
-    word: item.word || '',
+    id: Math.max(Date.now(), (Number(favorites[0]?.id) || 0) + 1),
+    word: item.word,
+    type: ['sentence', 'article'].includes(item.type) ? item.type : 'word',
+    sentence: item.sentence || '',
+    mastered: false,
     reading: item.reading || '',
     meaning: item.meaning || '',
     jlpt_level: item.jlpt_level || null,
@@ -68,10 +90,8 @@ function addFavorite(item) {
     createdAt: new Date().toISOString()
   };
 
-  favorites.unshift(newItem); // 新的放前面
-  saveFavorites();
-  
-  return { success: true, item: newItem };
+  const result = saveFavorites([newItem, ...favorites]);
+  return result.success ? { ...result, item: newItem } : result;
 }
 
 /**
@@ -83,14 +103,17 @@ function removeFavorite(id) {
     return { success: false, message: 'not_found' };
   }
   
-  favorites.splice(index, 1);
-  saveFavorites();
-  
-  return { success: true };
+  return saveFavorites(favorites.filter(f => f.id !== id));
+}
+
+function replaceFavorite(item, changes) {
+  const updated = { ...item, ...changes };
+  const result = saveFavorites(favorites.map(f => f === item ? updated : f));
+  return result.success ? { ...result, item: updated } : result;
 }
 
 /**
- * 更新收藏备注
+ * 兼容旧版字符串备注；对象只允许修改备注和掌握状态。
  */
 function updateFavoriteNote(id, note) {
   const item = favorites.find(f => f.id === id);
@@ -98,10 +121,12 @@ function updateFavoriteNote(id, note) {
     return { success: false, message: 'not_found' };
   }
   
-  item.note = note;
-  saveFavorites();
-  
-  return { success: true, item };
+  if (typeof note === 'string') return replaceFavorite(item, { note });
+  const changes = {};
+  if (typeof note?.note === 'string') changes.note = note.note;
+  if (typeof note?.mastered === 'boolean') changes.mastered = note.mastered;
+  if (!Object.keys(changes).length) return { success: false, message: 'invalid_update' };
+  return replaceFavorite(item, changes);
 }
 
 /**
@@ -115,9 +140,7 @@ function isFavorite(word) {
  * 清空所有收藏
  */
 function clearFavorites() {
-  favorites = [];
-  saveFavorites();
-  return { success: true };
+  return saveFavorites([]);
 }
 
 module.exports = {
